@@ -118,8 +118,8 @@ function init(root: HTMLElement) {
 			const img = document.createElement("img");
 			img.src = item.src!;
 			img.alt = "";
-			img.width = 64;
-			img.height = 64;
+			img.width = 80;
+			img.height = 80;
 			img.draggable = false;
 			// Smart crop: focus object-position on the detected subject so
 			// square/round/landscape crops frame the content, not the center.
@@ -490,8 +490,40 @@ function init(root: HTMLElement) {
 		boardEl.classList.add("exporting");
 		try {
 			const { toPng } = await import("html-to-image");
+
+			// Render bigger + sharper than the on-screen board. We upscale to a
+			// generous baseline width (so the PNG looks "zoomed" and generous even
+			// from a narrow mobile viewport) and add a density boost on top. Text and
+			// vector chrome re-rasterize at the target resolution, so it stays crisp;
+			// photos are bounded by their own source resolution.
+			const rect = boardEl.getBoundingClientRect();
+			const boardW = Math.max(1, Math.round(rect.width));
+			const boardH = Math.max(1, Math.round(rect.height));
+			const TARGET_W = 1600; // baseline export width in CSS px
+			const DENSITY = 1.5; // extra sharpness multiplier
+			let scale = Math.max(1, TARGET_W / boardW) * DENSITY;
+
+			// Mobile-safe clamp: keep the output canvas under a conservative area
+			// budget so iOS/Safari (~16.7M px hard cap) never silently produces a
+			// blank/failed image. Scale down uniformly if we'd exceed it.
+			const MAX_AREA = 16_000_000;
+			if (boardW * boardH * scale * scale > MAX_AREA) {
+				scale = Math.sqrt(MAX_AREA / (boardW * boardH));
+			}
+
 			const dataUrl = await toPng(boardEl, {
-				pixelRatio: 2,
+				// scale carries all of the density; keep pixelRatio at 1 so the output
+				// size is exactly boardW*scale × boardH*scale (predictable, no surprise
+				// retina doubling on top).
+				pixelRatio: 1,
+				width: boardW * scale,
+				height: boardH * scale,
+				style: {
+					transform: `scale(${scale})`,
+					transformOrigin: "top left",
+					width: `${boardW}px`,
+					height: `${boardH}px`,
+				},
 				backgroundColor: "#ffffff",
 				cacheBust: true,
 			});

@@ -12,7 +12,7 @@ import {
 
 <section
 	id="tool"
-	class="tlm mx-auto w-full max-w-[1400px] scroll-mt-[76px] px-3 sm:px-6"
+	class="tlm mx-auto w-full max-w-[1240px] scroll-mt-[76px] px-2 sm:px-6"
 	aria-label="Tier list maker"
 	data-crop="square"
 >
@@ -135,12 +135,12 @@ import {
 						data-tier-id={tier.id}
 					>
 						<div
-							class="tlm-label relative flex w-[64px] shrink-0 items-center justify-center px-1 py-2 sm:w-[92px]"
+							class="tlm-label relative flex w-[60px] shrink-0 items-center justify-center px-1 py-2 sm:w-[112px]"
 							data-tier-label
 							style={`background:${tier.color}`}
 						>
 							<span
-								class="tlm-label-text w-full break-words text-center text-[15px] font-bold leading-tight outline-none sm:text-lg"
+								class="tlm-label-text w-full break-words text-center text-[13px] font-bold leading-tight outline-none sm:text-lg"
 								contenteditable="true"
 								spellcheck="false"
 								role="textbox"
@@ -151,13 +151,13 @@ import {
 							</span>
 						</div>
 						<div
-							class="tlm-zone flex min-h-[68px] flex-1 flex-wrap content-start gap-1.5 bg-canvas p-1.5"
+							class="tlm-zone flex min-h-[92px] flex-1 flex-wrap content-start gap-1.5 bg-canvas p-1.5"
 							data-dropzone={tier.id}
 							data-tier-zone
 						/>
-						<div class="no-export flex w-14 shrink-0 items-center justify-center border-l border-hairline bg-canvas-soft">
+						<div class="no-export flex w-11 shrink-0 items-center justify-center border-l border-hairline bg-canvas-soft sm:w-14">
 							<button type="button" class="tlm-gear" data-tier-settings title="Tier settings" aria-label="Tier settings">
-								<svg viewBox="0 0 24 24" class="h-[19px] w-[19px]" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<svg viewBox="0 0 24 24" class="h-[17px] w-[17px] sm:h-[19px] sm:w-[19px]" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 									<circle cx="12" cy="12" r="3" />
 									<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
 								</svg>
@@ -172,7 +172,7 @@ import {
 	<!-- Unranked pool -->
 	<div class="ring-hairline mt-3 rounded-xl bg-canvas p-3 shadow-card">
 		<div class="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-			<div class="flex items-center gap-2.5">
+			<div class="flex items-center gap-6 pl-1.5">
 				<h2 class="eyebrow">Item pool</h2>
 				<label class="flex items-center gap-1.5 text-xs">
 					<span class="text-mute">Crop</span>
@@ -202,7 +202,7 @@ import {
 		<div
 			id="tlm-pool"
 			data-dropzone="pool"
-			class="tlm-zone flex min-h-[84px] flex-wrap gap-1.5 rounded-lg bg-canvas-soft p-1.5"
+			class="tlm-zone flex min-h-[100px] flex-wrap gap-1.5 rounded-lg bg-canvas-soft p-1.5"
 		>
 			{
 				DEMO_ITEMS.map((item) => (
@@ -300,26 +300,26 @@ import {
 <template id="tlm-tier-tpl">
 	<div class="tlm-tier group flex items-stretch border-b border-hairline last:border-b-0" data-tier>
 		<div
-			class="tlm-label relative flex w-[64px] shrink-0 items-center justify-center px-1 py-2 sm:w-[92px]"
+			class="tlm-label relative flex w-[60px] shrink-0 items-center justify-center px-1 py-2 sm:w-[112px]"
 			data-tier-label
 		>
 			<span
-				class="tlm-label-text w-full break-words text-center text-[15px] font-bold leading-tight text-black/85 outline-none sm:text-lg"
+				class="tlm-label-text w-full break-words text-center text-[13px] font-bold leading-tight text-black/85 outline-none sm:text-lg"
 				contenteditable="true"
 				spellcheck="false"
 				role="textbox"
 				aria-label="Tier label"></span>
 		</div>
 		<div
-			class="tlm-zone flex min-h-[68px] flex-1 flex-wrap content-start gap-1.5 bg-canvas p-1.5"
+			class="tlm-zone flex min-h-[92px] flex-1 flex-wrap content-start gap-1.5 bg-canvas p-1.5"
 			data-dropzone
 			data-tier-zone
 		></div>
 		<div
-			class="no-export flex w-14 shrink-0 items-center justify-center border-l border-hairline bg-canvas-soft"
+			class="no-export flex w-11 shrink-0 items-center justify-center border-l border-hairline bg-canvas-soft sm:w-14"
 		>
 			<button type="button" class="tlm-gear" data-tier-settings title="Tier settings" aria-label="Tier settings">
-				<svg viewBox="0 0 24 24" class="h-[19px] w-[19px]" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+				<svg viewBox="0 0 24 24" class="h-[17px] w-[17px] sm:h-[19px] sm:w-[19px]" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
 					><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg
 				>
 			</button>
@@ -392,7 +392,7 @@ import {
 		@apply hover:bg-error-soft hover:text-error;
 	}
 	.tlm-gear {
-		@apply grid h-9 w-9 place-items-center rounded-lg border border-hairline bg-canvas text-body shadow-card transition-[transform,color,background-color] duration-150 hover:-translate-y-px hover:bg-canvas-soft-2 hover:text-ink active:scale-95;
+		@apply grid h-8 w-8 place-items-center rounded-lg border border-hairline bg-canvas text-body shadow-card transition-[transform,color,background-color] duration-150 hover:-translate-y-px hover:bg-canvas-soft-2 hover:text-ink active:scale-95 sm:h-9 sm:w-9;
 		-webkit-tap-highlight-color: transparent;
 	}
 	/* :global — these classes are applied to elements created at runtime by
@@ -417,10 +417,17 @@ import {
 
 	/* Items */
 	:global(.tlm-item) {
-		@apply relative grid h-14 w-14 shrink-0 cursor-grab touch-none select-none place-items-center overflow-hidden rounded-md bg-canvas-soft-2 text-center shadow-card ring-1 ring-hairline transition-shadow sm:h-16 sm:w-16;
+		@apply relative grid h-16 w-16 shrink-0 cursor-grab touch-none select-none place-items-center overflow-hidden rounded-md bg-canvas-soft-2 text-center shadow-card ring-1 ring-hairline transition-shadow sm:h-20 sm:w-20;
 	}
 	:global(.tlm-item img) {
 		@apply pointer-events-none h-full w-full object-cover;
+	}
+	/* Image tiles carry no card frame — so a transparent PNG stays transparent
+	   instead of showing the gray fill + hairline border around its content.
+	   Text tiles keep the chip look. The `.selected` ring is more specific and
+	   still wins, so selection feedback is unaffected. */
+	:global(.tlm-item:has(img)) {
+		@apply bg-transparent shadow-none ring-0;
 	}
 
 	/* Crop / shape modes — set via [data-crop] on the tool root, applied to
@@ -428,11 +435,18 @@ import {
 	:global(.tlm[data-crop="round"] .tlm-item:has(img)) {
 		@apply rounded-full;
 	}
+	/* The circular clip cuts off the corner-anchored remove button, so pull it
+	   inward onto the circle's top-right edge where it stays fully visible.
+	   15% scales with the tile, so it works at every tile size. */
+	:global(.tlm[data-crop="round"] .tlm-item:has(img) .tlm-remove) {
+		top: 15%;
+		right: 15%;
+	}
 	:global(.tlm[data-crop="landscape"] .tlm-item:has(img)) {
-		@apply h-14 w-[76px] sm:h-16 sm:w-[92px];
+		@apply h-16 w-[88px] sm:h-20 sm:w-[116px];
 	}
 	:global(.tlm[data-crop="portrait"] .tlm-item:has(img)) {
-		@apply h-[76px] w-14 sm:h-[92px] sm:w-16;
+		@apply h-[88px] w-16 sm:h-[116px] sm:w-20;
 	}
 	/* No crop: show the ENTIRE original image, never clipped. The tile height is
 	   fixed and its WIDTH is derived from the image's aspect ratio (set as
@@ -441,14 +455,14 @@ import {
 	   --tlm-aspect defaults to 1 (square) until the real ratio is measured.
 	   object-position is forced center (the focal crop is a cover-mode concern). */
 	:global(.tlm[data-crop="original"] .tlm-item:has(img)) {
-		@apply h-14 sm:h-16;
-		width: calc(3.5rem * var(--tlm-aspect, 1));
-		min-width: 2.25rem;
-		max-width: 9rem;
+		@apply h-16 sm:h-20;
+		width: calc(4rem * var(--tlm-aspect, 1));
+		min-width: 2.5rem;
+		max-width: 11rem;
 	}
 	@media (min-width: 640px) {
 		:global(.tlm[data-crop="original"] .tlm-item:has(img)) {
-			width: calc(4rem * var(--tlm-aspect, 1));
+			width: calc(5rem * var(--tlm-aspect, 1));
 		}
 	}
 	:global(.tlm[data-crop="original"] .tlm-item:has(img) img) {
@@ -456,7 +470,7 @@ import {
 		object-position: center !important;
 	}
 	:global(.tlm-item .tlm-item-text) {
-		@apply pointer-events-none px-1 text-[11px] font-medium leading-tight text-ink;
+		@apply pointer-events-none px-1 text-[12px] font-medium leading-tight text-ink;
 		overflow: hidden;
 		display: -webkit-box;
 		-webkit-line-clamp: 3;
@@ -476,7 +490,7 @@ import {
 		@apply opacity-30;
 	}
 	:global(.tlm-ghost) {
-		@apply pointer-events-none fixed z-[100] grid h-16 w-16 place-items-center overflow-hidden rounded-md shadow-modal ring-2 ring-link;
+		@apply pointer-events-none fixed z-[100] grid h-20 w-20 place-items-center overflow-hidden rounded-md shadow-modal ring-2 ring-link;
 		transform: rotate(-3deg) scale(1.06);
 	}
 	:global(.tlm-zone.drop-active) {
