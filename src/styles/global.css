@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+/* ─────────────────────────────────────────────────────────────
+   TierList Maker — design tokens
+   Derived from DESIGN.md (Vercel-inspired design language):
+   stark ink-on-canvas, mesh gradient as the only decoration,
+   Geist geometric sans + Geist Mono for technical labels.
+   ───────────────────────────────────────────────────────────── */
+@theme {
+  /* Typeface — sourced from the Astro Fonts API (see astro.config.mjs).
+     Astro defines --font-geist / --font-geist-mono (incl. metric fallbacks). */
+  --font-sans: var(--font-geist), Inter, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Ink / text */
+  --color-ink: #171717;
+  --color-body: #4d4d4d;
+  --color-mute: #888888;
+  --color-on-primary: #ffffff;
+
+  /* Surfaces */
+  --color-canvas: #ffffff;
+  --color-canvas-soft: #fafafa;
+  --color-canvas-soft-2: #f5f5f5;
+
+  /* Hairlines */
+  --color-hairline: #ebebeb;
+  --color-hairline-strong: #a1a1a1;
+
+  /* Semantic */
+  --color-link: #0070f3;
+  --color-link-deep: #0761d1;
+  --color-error: #ee0000;
+  --color-error-soft: #f7d4d6;
+  --color-warning: #f5a623;
+  --color-success: #0070f3;
+
+  /* Brand mesh-gradient stops */
+  --color-g-develop-start: #007cf0;
+  --color-g-develop-end: #00dfd8;
+  --color-g-preview-start: #7928ca;
+  --color-g-preview-end: #ff0080;
+  --color-g-ship-start: #ff4d4d;
+  --color-g-ship-end: #f9cb28;
+
+  /* Default tier palette (recolorable at runtime) */
+  --color-tier-s: #ff7a7a;
+  --color-tier-a: #ffb066;
+  --color-tier-b: #ffde68;
+  --color-tier-c: #9be17f;
+  --color-tier-d: #6cc4f5;
+  --color-tier-f: #b98be6;
+
+  /* Radius scale */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Stacked, Vercel-style elevation (never one heavy drop) */
+  --shadow-card: 0px 1px 1px #00000005, 0px 2px 2px #0000000a;
+  --shadow-float: 0px 2px 2px #0000000a, 0px 8px 16px -4px #0000000a;
+  --shadow-modal: 0px 1px 1px #00000005, 0px 8px 16px -4px #0000000a,
+    0px 24px 32px -8px #0000000f;
+
+  /* Motion */
+  --ease-out-brand: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Inset hairline ring — the brand's universal "this is a card" cue */
+@utility ring-hairline {
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+
+:root {
+  color-scheme: light;
+  --header-height: 60px;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-canvas-soft);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "ss02", "cv01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-ink);
+  color: #f2f2f2;
+}
+
+/* Display headings: weight 600 ceiling, aggressive negative tracking */
+.display-xl {
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.display-lg {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.display-md {
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-mute);
+}
+
+/* Focus-visible ring, accessible on every interactive element */
+:where(a, button, input, [tabindex], [role="button"]):focus-visible {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* The signature mesh gradient — hero scale only */
+.mesh-gradient {
+  background-image:
+    radial-gradient(at 18% 20%, var(--color-g-develop-start) 0px, transparent 55%),
+    radial-gradient(at 82% 12%, var(--color-g-develop-end) 0px, transparent 50%),
+    radial-gradient(at 72% 78%, var(--color-g-preview-end) 0px, transparent 50%),
+    radial-gradient(at 30% 88%, var(--color-g-preview-start) 0px, transparent 55%),
+    radial-gradient(at 95% 55%, var(--color-g-ship-end) 0px, transparent 45%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
