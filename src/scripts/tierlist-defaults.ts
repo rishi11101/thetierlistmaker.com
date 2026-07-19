@@ -54,12 +54,22 @@ export const DEMO_ITEMS: readonly Item[] = [
 	{ id: "demo-5", kind: "text", text: "Export PNG" },
 ];
 
+// Demo items for the text-only tool — concrete examples that show at a glance
+// the board ranks *anything* you can name, not just images.
+export const TEXT_DEMO_ITEMS: readonly Item[] = [
+	{ id: "demo-1", kind: "text", text: "Pizza" },
+	{ id: "demo-2", kind: "text", text: "Sushi" },
+	{ id: "demo-3", kind: "text", text: "Burgers" },
+	{ id: "demo-4", kind: "text", text: "Tacos" },
+	{ id: "demo-5", kind: "text", text: "Ramen" },
+];
+
 /** Fresh default state (S–F tiers, demo items in the pool). */
-export function buildDefaultState(): State {
-	const placement: Placement = { pool: DEMO_ITEMS.map((i) => i.id) };
+export function buildDefaultState(demoItems: readonly Item[] = DEMO_ITEMS): State {
+	const placement: Placement = { pool: demoItems.map((i) => i.id) };
 	for (const t of DEFAULT_TIERS) placement[t.id] = [];
 	const items: Record<string, Item> = {};
-	for (const i of DEMO_ITEMS) items[i.id] = { ...i };
+	for (const i of demoItems) items[i.id] = { ...i };
 	return {
 		title: DEFAULT_TITLE,
 		tiers: DEFAULT_TIERS.map((t) => ({ ...t })),

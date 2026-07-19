@@ -15,11 +15,12 @@ import {
 	type Placement,
 	type State,
 	DEFAULT_TIERS,
+	DEMO_ITEMS,
+	TEXT_DEMO_ITEMS,
 	buildDefaultState,
 	pickTextColor,
 } from "./tierlist-defaults";
 
-const STORAGE_KEY = "tlm-state-v1";
 const SWATCHES = [
 	"#ff7a7a", "#ffb066", "#ffde68", "#9be17f", "#6cc4f5", "#b98be6",
 	"#ff4d4d", "#f5a623", "#f9cb28", "#00dfd8", "#007cf0", "#7928ca",
@@ -42,11 +43,18 @@ function init(root: HTMLElement) {
 	const clearBtn = root.querySelector<HTMLButtonElement>('[data-action="clear-items"]');
 	const tierTpl = document.querySelector<HTMLTemplateElement>("#tlm-tier-tpl")!;
 
+	// Text-only mode (set on the root by the component) hides all image chrome and
+	// seeds the pool with text examples. Each tool persists under its own key so
+	// the image and text boards never overwrite one another.
+	const textOnly = root.dataset.mode === "text";
+	const STORAGE_KEY = root.dataset.storageKey || "tlm-state-v1";
+	const demoItems = textOnly ? TEXT_DEMO_ITEMS : DEMO_ITEMS;
+
 	const saved = load();
 	// No saved state → the server-rendered default board is already on the page;
 	// adopt it (skip the initial render) to avoid any first-paint flash/shift.
 	const adoptSSR = saved === null;
-	let state: State = saved ?? buildDefaultState();
+	let state: State = saved ?? buildDefaultState(demoItems);
 	const undoStack: string[] = [];
 	const redoStack: string[] = [];
 	const selection = new Set<string>();
@@ -273,11 +281,13 @@ function init(root: HTMLElement) {
 			const ph = document.createElement("button");
 			ph.type = "button";
 			ph.dataset.poolPlaceholder = "";
-			ph.dataset.action = "add-image";
+			ph.dataset.action = textOnly ? "add-text" : "add-image";
 			ph.className = "tlm-pool-empty";
-			ph.innerHTML =
-				'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0 4 4m-4-4-4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>' +
-				'<span class="text-sm font-medium">Drop images here or click to upload</span>';
+			ph.innerHTML = textOnly
+				? '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7V5h12v2M12 5v14M9 19h6"/></svg>' +
+					'<span class="text-sm font-medium">Click to add a text item</span>'
+				: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0 4 4m-4-4-4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>' +
+					'<span class="text-sm font-medium">Drop images here or click to upload</span>';
 			poolEl.appendChild(ph);
 		} else if (!empty && existing) {
 			existing.remove();
@@ -321,11 +331,14 @@ function init(root: HTMLElement) {
 			reader.readAsDataURL(file);
 		});
 	}
-	function addText() {
-		const text = window.prompt("Text for this item:");
-		if (!text || !text.trim()) return;
+	// Add one or many text items in a single undo step. Each line becomes an item;
+	// blanks are dropped and each is capped at 60 chars. Shared by the inline
+	// quick-add box and the batch "Add text" modal.
+	function addTexts(texts: string[]) {
+		const clean = texts.map((t) => t.trim().slice(0, 60)).filter(Boolean);
+		if (!clean.length) return;
 		snapshot();
-		addItem({ id: uid(), kind: "text", text: text.trim().slice(0, 60) });
+		for (const text of clean) addItem({ id: uid(), kind: "text", text });
 		render();
 		persist();
 	}
@@ -797,6 +810,60 @@ function init(root: HTMLElement) {
 		if (t === tsDlg || t.closest("[data-ts-done]") || t.closest("[data-ts-close]")) tsDlg.close();
 	});
 
+	// ── Add-text modal (batch: one item per line) ─────────────
+	const atDlg = root.querySelector<HTMLDialogElement>("#tlm-add-text")!;
+	const atInput = atDlg.querySelector<HTMLTextAreaElement>("[data-at-input]")!;
+	const atCount = atDlg.querySelector<HTMLElement>("[data-at-count]")!;
+	const atAdd = atDlg.querySelector<HTMLButtonElement>("[data-at-add]")!;
+
+	const parseLines = (v: string): string[] =>
+		v.split(/\r?\n/).map((s) => s.trim().slice(0, 60)).filter(Boolean);
+
+	function refreshAtCount() {
+		const n = parseLines(atInput.value).length;
+		atCount.textContent = n ? `${n} item${n === 1 ? "" : "s"} ready` : "";
+		atAdd.disabled = n === 0;
+		atAdd.textContent = n > 1 ? `Add ${n} items` : "Add item";
+	}
+	function openAddText() {
+		atInput.value = "";
+		refreshAtCount();
+		atDlg.showModal();
+		atInput.focus();
+	}
+	function commitAddText() {
+		const lines = parseLines(atInput.value);
+		if (!lines.length) return;
+		addTexts(lines);
+		atDlg.close();
+	}
+	atInput.addEventListener("input", refreshAtCount);
+	// Ctrl/Cmd+Enter submits without reaching for the mouse.
+	atInput.addEventListener("keydown", (e) => {
+		if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+			e.preventDefault();
+			commitAddText();
+		}
+	});
+	atAdd.addEventListener("click", commitAddText);
+	atDlg.addEventListener("click", (e) => {
+		const t = e.target as HTMLElement;
+		if (t === atDlg || t.closest("[data-at-cancel]") || t.closest("[data-at-close]")) atDlg.close();
+	});
+
+	// ── Inline quick-add (one item at a time, keeps focus for rapid entry) ──
+	const quickForm = root.querySelector<HTMLFormElement>("[data-quick-add]");
+	const quickInput = root.querySelector<HTMLInputElement>("[data-quick-add-input]");
+	if (quickForm && quickInput) {
+		quickForm.addEventListener("submit", (e) => {
+			e.preventDefault();
+			const value = quickInput.value;
+			quickInput.value = "";
+			addTexts([value]);
+			quickInput.focus();
+		});
+	}
+
 	// ── Event wiring ──────────────────────────────────────────
 	root.addEventListener("pointerdown", onPointerDown);
 
@@ -806,7 +873,7 @@ function init(root: HTMLElement) {
 		if (action) {
 			({
 				"add-image": () => fileInput.click(),
-				"add-text": addText,
+				"add-text": openAddText,
 				"add-tier": addTier,
 				"clear-items": clearItems,
 				undo,
@@ -863,30 +930,34 @@ function init(root: HTMLElement) {
 	});
 	titleEl.addEventListener("change", persist);
 
-	fileInput.addEventListener("change", () => {
-		if (fileInput.files) addImages(fileInput.files);
-		fileInput.value = "";
-	});
+	// Image ingestion (file picker, clipboard paste, desktop file drop) is only
+	// wired up for the full tool — the text-only tool has no image chrome.
+	if (!textOnly) {
+		fileInput.addEventListener("change", () => {
+			if (fileInput.files) addImages(fileInput.files);
+			fileInput.value = "";
+		});
 
-	// Paste images from clipboard straight into the pool
-	window.addEventListener("paste", (e) => {
-		const files = [...(e.clipboardData?.items ?? [])]
-			.filter((i) => i.type.startsWith("image/"))
-			.map((i) => i.getAsFile())
-			.filter((f): f is File => !!f);
-		if (files.length) addImages(files);
-	});
+		// Paste images from clipboard straight into the pool
+		window.addEventListener("paste", (e) => {
+			const files = [...(e.clipboardData?.items ?? [])]
+				.filter((i) => i.type.startsWith("image/"))
+				.map((i) => i.getAsFile())
+				.filter((f): f is File => !!f);
+			if (files.length) addImages(files);
+		});
 
-	// Drag image files from the desktop onto the board
-	root.addEventListener("dragover", (e) => {
-		if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
-	});
-	root.addEventListener("drop", (e) => {
-		if (e.dataTransfer?.files.length) {
-			e.preventDefault();
-			addImages(e.dataTransfer.files);
-		}
-	});
+		// Drag image files from the desktop onto the board
+		root.addEventListener("dragover", (e) => {
+			if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+		});
+		root.addEventListener("drop", (e) => {
+			if (e.dataTransfer?.files.length) {
+				e.preventDefault();
+				addImages(e.dataTransfer.files);
+			}
+		});
+	}
 
 	// Keyboard shortcuts
 	window.addEventListener("keydown", (e) => {
