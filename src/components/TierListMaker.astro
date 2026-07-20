@@ -1,5 +1,5 @@
 ---
-// The core tool. The default S–F board is server-rendered here (from the shared
+// The core tool. The default S–D board is server-rendered here (from the shared
 // defaults module) so it's visible and stable on first paint — no layout shift,
 // no waiting on JS. src/scripts/tierlist.ts then adopts this DOM and adds
 // drag-and-drop, tier editing, autosave, undo/redo and PNG export.
@@ -224,19 +224,25 @@ const demoItems = textOnly ? TEXT_DEMO_ITEMS : DEMO_ITEMS;
 				</button>
 			</div>
 		</div>
-		<form data-quick-add class="mb-2 flex items-center gap-2">
-			<input
-				data-quick-add-input
-				type="text"
-				maxlength="60"
-				autocomplete="off"
-				spellcheck="false"
-				placeholder="Type an item and press Enter to add…"
-				aria-label="Add a text item"
-				class="h-9 min-w-0 flex-1 rounded-md border border-hairline bg-canvas px-3 text-sm text-ink outline-none placeholder:text-mute focus:border-hairline-strong"
-			/>
-			<button type="submit" class="tlm-btn shrink-0">Add</button>
-		</form>
+		{
+			textOnly && (
+				<form data-quick-add class="mb-2 flex items-center gap-2">
+					<input
+						data-quick-add-input
+						type="text"
+						maxlength="60"
+						autocomplete="off"
+						spellcheck="false"
+						placeholder="Type an item and press Enter to add…"
+						aria-label="Add a text item"
+						class="h-9 min-w-0 flex-1 rounded-md border border-hairline bg-canvas px-3 text-sm text-ink outline-none placeholder:text-mute focus:border-hairline-strong"
+					/>
+					<button type="submit" class="tlm-btn shrink-0">
+						Add
+					</button>
+				</form>
+			)
+		}
 		<div
 			id="tlm-pool"
 			data-dropzone="pool"
@@ -479,6 +485,18 @@ const demoItems = textOnly ? TEXT_DEMO_ITEMS : DEMO_ITEMS;
 	}
 	:global(.tlm-pool-empty:hover) {
 		@apply border-hairline-strong/70 bg-canvas text-body;
+	}
+	/* Persistent "+" tile in the pool — sized to match item tiles so it sits
+	   inline with them as an always-available "add more" affordance. */
+	:global(.tlm-pool-add) {
+		@apply grid h-16 w-16 shrink-0 cursor-pointer place-items-center rounded-md border border-dashed border-hairline-strong/50 bg-canvas-soft text-mute transition-colors sm:h-20 sm:w-20;
+		-webkit-tap-highlight-color: transparent;
+	}
+	:global(.tlm-pool-add:hover) {
+		@apply border-hairline-strong/80 bg-canvas text-ink;
+	}
+	:global(.tlm-pool-add:active) {
+		@apply scale-95;
 	}
 	.tlm-kbd {
 		@apply rounded border border-hairline bg-canvas px-1 py-px font-mono text-[11px] text-body;

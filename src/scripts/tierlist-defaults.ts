@@ -42,29 +42,16 @@ export const DEFAULT_TIERS: readonly Tier[] = [
 	{ id: "tier-b", label: "B", color: "#ffde68" },
 	{ id: "tier-c", label: "C", color: "#9be17f" },
 	{ id: "tier-d", label: "D", color: "#6cc4f5" },
-	{ id: "tier-f", label: "F", color: "#b98be6" },
 ];
 
-// First-run demo items so the board is never empty above the fold.
-export const DEMO_ITEMS: readonly Item[] = [
-	{ id: "demo-1", kind: "text", text: "Add your images" },
-	{ id: "demo-2", kind: "text", text: "Drag me →" },
-	{ id: "demo-3", kind: "text", text: "Rename tiers" },
-	{ id: "demo-4", kind: "text", text: "Recolor →" },
-	{ id: "demo-5", kind: "text", text: "Export PNG" },
-];
+// First-run pool starts empty — the pool shows an "add items" placeholder until
+// the user adds their own. (Kept as named exports so callers/imports are stable.)
+export const DEMO_ITEMS: readonly Item[] = [];
 
-// Demo items for the text-only tool — concrete examples that show at a glance
-// the board ranks *anything* you can name, not just images.
-export const TEXT_DEMO_ITEMS: readonly Item[] = [
-	{ id: "demo-1", kind: "text", text: "Pizza" },
-	{ id: "demo-2", kind: "text", text: "Sushi" },
-	{ id: "demo-3", kind: "text", text: "Burgers" },
-	{ id: "demo-4", kind: "text", text: "Tacos" },
-	{ id: "demo-5", kind: "text", text: "Ramen" },
-];
+// Text-only tool also starts with an empty pool.
+export const TEXT_DEMO_ITEMS: readonly Item[] = [];
 
-/** Fresh default state (S–F tiers, demo items in the pool). */
+/** Fresh default state (S–D tiers, demo items in the pool). */
 export function buildDefaultState(demoItems: readonly Item[] = DEMO_ITEMS): State {
 	const placement: Placement = { pool: demoItems.map((i) => i.id) };
 	for (const t of DEFAULT_TIERS) placement[t.id] = [];

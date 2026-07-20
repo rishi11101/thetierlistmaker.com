@@ -271,6 +271,35 @@ function init(root: HTMLElement) {
 		// "Clear all" wipes every item on the board, so enable it whenever any exist.
 		if (clearBtn) clearBtn.disabled = Object.keys(state.items).length === 0;
 		updatePoolPlaceholder(n === 0);
+		updatePoolAddTile(n === 0);
+	}
+
+	// Persistent "+" tile shown alongside existing pool items so users can add more
+	// without reaching for the toolbar. Hidden when the pool is empty (the larger
+	// placeholder already offers that). Always kept as the pool's last child, and
+	// excluded from drag (no .tlm-item) and export (.no-export).
+	function updatePoolAddTile(empty: boolean) {
+		const existing = poolEl.querySelector<HTMLElement>("[data-pool-add]");
+		if (empty) {
+			existing?.remove();
+			return;
+		}
+		let tile = existing;
+		if (!tile) {
+			tile = document.createElement("button");
+			tile.type = "button";
+			tile.dataset.poolAdd = "";
+			tile.dataset.action = textOnly ? "add-text" : "add-image";
+			tile.className = "tlm-pool-add no-export";
+			const label = textOnly ? "Add a text item" : "Add images";
+			tile.title = label;
+			tile.setAttribute("aria-label", label);
+			tile.innerHTML =
+				'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+		}
+		// appendChild moves an existing node, so the tile stays last after renders
+		// or drag-drop reorders.
+		poolEl.appendChild(tile);
 	}
 
 	// Empty pool → show an upload dropzone (click opens the file picker via the
@@ -396,12 +425,12 @@ function init(root: HTMLElement) {
 	async function reset() {
 		const ok = await confirmDialog({
 			title: "Reset tier list?",
-			message: "This restores the S–F tiers and moves every item back to the pool. You can undo this with Ctrl+Z.",
+			message: "This restores the S–D tiers and moves every item back to the pool. You can undo this with Ctrl+Z.",
 			confirmLabel: "Reset",
 		});
 		if (!ok) return;
 		snapshot();
-		// Keep the user's items; restore the default S–F tiers and pool them all.
+		// Keep the user's items; restore the default S–D tiers and pool them all.
 		const items = state.items;
 		const placement: Placement = { pool: Object.values(items).map((i) => i.id) };
 		for (const t of DEFAULT_TIERS) placement[t.id] = [];
