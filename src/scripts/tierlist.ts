@@ -553,6 +553,13 @@ function init(root: HTMLElement) {
 				scale = Math.sqrt(MAX_AREA / (boardW * boardH));
 			}
 
+			// Match the export fill to the active theme's canvas so the board's
+			// rounded corners blend in (white in light mode, near-black in dark).
+			const canvasColor =
+				getComputedStyle(document.documentElement)
+					.getPropertyValue("--color-canvas")
+					.trim() || "#ffffff";
+
 			const dataUrl = await toPng(boardEl, {
 				// scale carries all of the density; keep pixelRatio at 1 so the output
 				// size is exactly boardW*scale × boardH*scale (predictable, no surprise
@@ -566,7 +573,7 @@ function init(root: HTMLElement) {
 					width: `${boardW}px`,
 					height: `${boardH}px`,
 				},
-				backgroundColor: "#ffffff",
+				backgroundColor: canvasColor,
 				cacheBust: true,
 			});
 			const a = document.createElement("a");

@@ -20,6 +20,20 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://thetierlist
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- Resolve theme before first paint so there's no light-mode flash.
+		     Uses saved preference, else the OS setting. -->
+		<script is:inline>
+			(function () {
+				try {
+					var stored = localStorage.getItem("tlm-theme");
+					var dark = stored
+						? stored === "dark"
+						: window.matchMedia("(prefers-color-scheme: dark)").matches;
+					if (dark) document.documentElement.setAttribute("data-theme", "dark");
+				} catch (e) {}
+			})();
+		</script>
+
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="generator" content={Astro.generator} />
 
@@ -71,16 +85,23 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://thetierlist
 						class="hidden rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink sm:inline-block"
 						>Text tier list</a
 					>
-					<a
-						href="#how-it-works"
-						class="hidden rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink sm:inline-block"
-						>How it works</a
+					<button
+						type="button"
+						id="theme-toggle"
+						class="grid h-9 w-9 place-items-center rounded-full border border-hairline bg-canvas text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink"
+						aria-label="Toggle dark mode"
 					>
-					<a
-						href="#faq"
-						class="hidden rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink sm:inline-block"
-						>FAQ</a
-					>
+						<!-- Moon: shown in light mode (click → dark) -->
+						<svg class="theme-moon h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+						</svg>
+						<!-- Sun: shown in dark mode (click → light) -->
+						<svg class="theme-sun h-[18px] w-[18px]" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+							<circle cx="10" cy="10" r="3.5"></circle>
+							<path d="M10 2v1.5M10 16.5V18M18 10h-1.5M3.5 10H2M15.7 4.3l-1 1M5.3 14.7l-1 1M15.7 15.7l-1-1M5.3 5.3l-1-1"></path>
+						</svg>
+					</button>
+
 					<a
 						href="#tool"
 						class="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-primary transition-transform hover:-translate-y-px"
@@ -110,5 +131,29 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://thetierlist
 				<p class="eyebrow">Runs 100% in your browser · Nothing uploaded</p>
 			</div>
 		</footer>
+
+		<script is:inline>
+			(function () {
+				var btn = document.getElementById("theme-toggle");
+				if (!btn) return;
+				var root = document.documentElement;
+				var meta = document.querySelector('meta[name="theme-color"]');
+				function sync() {
+					var dark = root.getAttribute("data-theme") === "dark";
+					btn.setAttribute("aria-pressed", String(dark));
+					if (meta) meta.setAttribute("content", dark ? "#121212" : "#ffffff");
+				}
+				sync();
+				btn.addEventListener("click", function () {
+					var dark = root.getAttribute("data-theme") === "dark";
+					if (dark) root.removeAttribute("data-theme");
+					else root.setAttribute("data-theme", "dark");
+					try {
+						localStorage.setItem("tlm-theme", dark ? "light" : "dark");
+					} catch (e) {}
+					sync();
+				});
+			})();
+		</script>
 	</body>
 </html>
