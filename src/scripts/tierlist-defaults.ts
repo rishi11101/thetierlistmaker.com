@@ -11,10 +11,18 @@ export type Kind = "image" | "text";
 export interface Item {
 	id: string;
 	kind: Kind;
-	src?: string; // data URL for images
-	text?: string; // for text items
+	// A directly usable image URL — a catalog path ("/img/…") or a remote search
+	// thumbnail. Short, so it rides along in the saved board. UPLOADS DO NOT USE
+	// THIS: their bytes live in IndexedDB (see `stored` below), because a few
+	// base64 photos would blow the ~5MB localStorage budget on their own.
+	src?: string;
+	// The image bytes for this item are in IndexedDB, keyed by its id.
+	stored?: true;
+	text?: string; // text items: the label. image items: the source name (search
+	// result title), used for alt text and as the fallback if the image 404s.
 	focal?: { x: number; y: number }; // smart-crop focal point, 0–100 (%)
 	aspect?: number; // natural width / height, used to size the "No crop" tile
+	metaV?: number; // version of the focal/aspect measurement (see META_VERSION)
 }
 
 export interface Tier {
@@ -44,23 +52,15 @@ export const DEFAULT_TIERS: readonly Tier[] = [
 	{ id: "tier-d", label: "D", color: "#6cc4f5" },
 ];
 
-// First-run pool starts empty — the pool shows an "add items" placeholder until
-// the user adds their own. (Kept as named exports so callers/imports are stable.)
-export const DEMO_ITEMS: readonly Item[] = [];
-
-// Text-only tool also starts with an empty pool.
-export const TEXT_DEMO_ITEMS: readonly Item[] = [];
-
-/** Fresh default state (S–D tiers, demo items in the pool). */
-export function buildDefaultState(demoItems: readonly Item[] = DEMO_ITEMS): State {
-	const placement: Placement = { pool: demoItems.map((i) => i.id) };
+/** Fresh default state: the S–D tiers and an empty pool. Both tools start blank —
+ *  the pool shows its "add items" placeholder until the user adds something. */
+export function buildDefaultState(): State {
+	const placement: Placement = { pool: [] };
 	for (const t of DEFAULT_TIERS) placement[t.id] = [];
-	const items: Record<string, Item> = {};
-	for (const i of demoItems) items[i.id] = { ...i };
 	return {
 		title: DEFAULT_TITLE,
 		tiers: DEFAULT_TIERS.map((t) => ({ ...t })),
-		items,
+		items: {},
 		placement,
 	};
 }

@@ -15,17 +15,20 @@ import {
 	type Placement,
 	type State,
 	DEFAULT_TIERS,
-	DEMO_ITEMS,
-	TEXT_DEMO_ITEMS,
 	buildDefaultState,
 	pickTextColor,
 } from "./tierlist-defaults";
+import { getImages, putImage, deleteImages, allKeys, prepareImage } from "./image-store";
 
 const SWATCHES = [
 	"#ff7a7a", "#ffb066", "#ffde68", "#9be17f", "#6cc4f5", "#b98be6",
 	"#ff4d4d", "#f5a623", "#f9cb28", "#00dfd8", "#007cf0", "#7928ca",
 	"#ff0080", "#50e3c2", "#171717", "#8f8f8f", "#c7c7c7", "#ffffff",
 ];
+
+// Tier label cap. Must match the maxlength on the tier-settings input in
+// TierListMaker.astro — the label is editable from both places.
+const MAX_TIER_LABEL = 24;
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -48,16 +51,29 @@ function init(root: HTMLElement) {
 	// the image and text boards never overwrite one another.
 	const textOnly = root.dataset.mode === "text";
 	const STORAGE_KEY = root.dataset.storageKey || "tlm-state-v1";
-	const demoItems = textOnly ? TEXT_DEMO_ITEMS : DEMO_ITEMS;
 
 	const saved = load();
 	// No saved state → the server-rendered default board is already on the page;
 	// adopt it (skip the initial render) to avoid any first-paint flash/shift.
 	const adoptSSR = saved === null;
-	let state: State = saved ?? buildDefaultState(demoItems);
+	let state: State = saved ?? buildDefaultState();
 	const undoStack: string[] = [];
 	const redoStack: string[] = [];
 	const selection = new Set<string>();
+
+	// ── Uploaded image bytes ──────────────────────────────────
+	// Kept OUT of `state` on purpose. `state` is what gets JSON-serialised into
+	// localStorage on every change and into every undo snapshot, so anything held
+	// here would be duplicated up to 60 times in memory and would blow the
+	// localStorage budget within a few photos. Instead `state` records only that an
+	// item HAS an image (`stored: true`); the bytes live in IndexedDB and are
+	// mirrored here for the session so re-renders stay synchronous.
+	const imgCache = new Map<string, string>();
+	// IndexedDB keys are namespaced per tool, so the four boards never collide.
+	const imgKey = (itemId: string) => `${STORAGE_KEY}:${itemId}`;
+	/** The URL to put in an <img> for this item, if we have one yet. */
+	const srcFor = (item: Item): string | undefined =>
+		item.src ?? (item.stored ? imgCache.get(item.id) : undefined);
 
 	// ── Image crop / shape mode (a view preference, kept out of undo history
 	//    and stored under its own key so undo/redo never touches it) ──
@@ -99,16 +115,132 @@ function init(root: HTMLElement) {
 	}
 	function persist() {
 		try {
+			// Image bytes are not in here (see imgCache) — this is just the board
+			// structure, a couple of KB even for a very large list.
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+			clearStorageWarning();
 		} catch {
-			/* quota / private mode — ignore */
+			// Should now be nearly unreachable, but if the board itself can't be
+			// written the user needs to hear it rather than lose work believing the
+			// "everything is saved in your browser" line under the board.
+			warnStorage("Your board couldn't be saved in this browser — export your list to keep it.");
 		}
 	}
 	function snapshot() {
+		// Cheap now that image bytes live outside `state`: a snapshot of a 200-item
+		// board is a few KB, where it used to be the sum of every photo on it.
 		undoStack.push(JSON.stringify(state));
 		if (undoStack.length > 60) undoStack.shift();
 		redoStack.length = 0;
 		updateUndoRedo();
+	}
+
+	// ── Storage warnings ──────────────────────────────────────
+	// The board used to claim "everything is saved in your browser" while quietly
+	// dropping writes. If a save can't happen, say so.
+	const storageWarnEl = root.querySelector<HTMLElement>("[data-storage-warning]");
+	let boardSaveFailed = false;
+	function warnStorage(msg: string, fromBoardSave = false) {
+		if (fromBoardSave) boardSaveFailed = true;
+		if (!storageWarnEl) return;
+		storageWarnEl.textContent = msg;
+		storageWarnEl.hidden = false;
+	}
+	function clearStorageWarning() {
+		// Only retract the "board couldn't be saved" notice, and only once a save
+		// really succeeds. An image-storage warning stands until reload — those
+		// bytes genuinely aren't coming back.
+		if (!boardSaveFailed || !storageWarnEl) return;
+		boardSaveFailed = false;
+		storageWarnEl.hidden = true;
+	}
+
+	// ── Upload progress ───────────────────────────────────────
+	// Shrinking a folder of photos takes seconds. Without this the toolbar just
+	// sits there and the tool looks hung, so the button doubles as the progress
+	// readout — the same pattern Export PNG already uses.
+	const addImageBtn = root.querySelector<HTMLButtonElement>('[data-action="add-image"]');
+	let addImageLabel = "";
+	function setUploadProgress(done: number, total: number) {
+		if (!addImageBtn) return;
+		if (!total) {
+			addImageBtn.disabled = false;
+			if (addImageLabel) addImageBtn.innerHTML = addImageLabel;
+			return;
+		}
+		if (!addImageLabel) addImageLabel = addImageBtn.innerHTML;
+		addImageBtn.disabled = true;
+		addImageBtn.textContent = total > 1 ? `Adding ${done}/${total}…` : "Adding…";
+	}
+
+	// ── Image hydration (IndexedDB → tiles) ───────────────────
+	/** Fill in tiles whose bytes we now have; show the dead-image fallback for any
+	 *  whose bytes have gone missing (storage cleared or evicted by the browser). */
+	function applyLoadedImages(items: Item[]) {
+		for (const item of items) {
+			const src = srcFor(item);
+			const tiles = root.querySelectorAll<HTMLElement>(`[data-item-id="${item.id}"]`);
+			if (!src) {
+				tiles.forEach((el) => {
+					el.querySelector("img")?.remove();
+					if (el.querySelector(".tlm-item-text")) return;
+					const alt = document.createElement("span");
+					alt.className = "tlm-item-text";
+					alt.textContent = item.text || "Image unavailable";
+					el.insertBefore(alt, el.firstChild);
+				});
+				continue;
+			}
+			tiles.forEach((el) => {
+				const im = el.querySelector("img");
+				if (im && !im.getAttribute("src")) im.src = src;
+			});
+			ensureImageMeta(item);
+		}
+	}
+
+	async function hydrateImages() {
+		// 1. Migrate boards saved by an older build, which kept upload bytes inline
+		//    as data URLs inside the state. Moving them out is what frees the
+		//    localStorage budget for everyone who already has a board.
+		const legacy = Object.values(state.items).filter(
+			(i) => i.kind === "image" && i.src?.startsWith("data:")
+		);
+		if (legacy.length) {
+			let moved = 0;
+			for (const item of legacy) {
+				imgCache.set(item.id, item.src!);
+				// If the write fails, leave the item inline and untouched — an
+				// oversized board still beats a board with holes in it.
+				if (!(await putImage(imgKey(item.id), item.src!))) continue;
+				delete item.src;
+				item.stored = true;
+				moved++;
+			}
+			if (moved) persist();
+		}
+
+		// 2. Pull in bytes for items stored on a previous visit.
+		const wanted = Object.values(state.items).filter((i) => i.stored && !imgCache.has(i.id));
+		if (wanted.length) {
+			const found = await getImages(wanted.map((i) => imgKey(i.id)));
+			for (const item of wanted) {
+				const data = found.get(imgKey(item.id));
+				if (data) imgCache.set(item.id, data);
+			}
+			applyLoadedImages(wanted);
+		}
+
+		// 3. Drop bytes nothing references. Safe HERE and only here: undo history is
+		//    empty at startup, so an unreferenced image is genuinely unreachable.
+		//    Mid-session we deliberately keep everything, because undoing a delete
+		//    has to be able to bring the picture back.
+		const keys = await allKeys();
+		const mine = keys.filter((k) => k.startsWith(`${STORAGE_KEY}:`));
+		if (!mine.length) return;
+		const live = new Set(Object.keys(state.items).map(imgKey));
+		const orphans = mine.filter((k) => !live.has(k));
+		if (orphans.length) deleteImages(orphans);
 	}
 	function updateUndoRedo() {
 		root.querySelector<HTMLButtonElement>('[data-action="undo"]')!.disabled = undoStack.length === 0;
@@ -124,19 +256,39 @@ function init(root: HTMLElement) {
 		el.setAttribute("role", "button");
 		if (item.kind === "image") {
 			const img = document.createElement("img");
-			img.src = item.src!;
-			img.alt = "";
+			// An upload's bytes may still be in flight from IndexedDB. Leave `src`
+			// unset until they land (see hydrateImages) rather than assigning ""
+			// — an empty src would fire the error path below on a perfectly good
+			// image. The tile is already correctly sized either way, so filling in
+			// late costs no layout shift.
+			const src = srcFor(item);
+			if (src) img.src = src;
+			// Search-added items carry the result's name; uploads have none and stay
+			// decorative (empty alt) rather than getting a meaningless filename.
+			img.alt = item.text ?? "";
 			img.width = 80;
 			img.height = 80;
 			img.draggable = false;
+			// A saved board holds remote URLs (search results), which can rot. Rather
+			// than leave a blank tile, fall back to the name as a text chip — the
+			// board still reads correctly and the item stays draggable.
+			img.onerror = () => {
+				img.remove();
+				const alt = document.createElement("span");
+				alt.className = "tlm-item-text";
+				alt.textContent = item.text || "Image unavailable";
+				el.insertBefore(alt, el.firstChild);
+			};
 			// Smart crop: focus object-position on the detected subject so
 			// square/round/landscape crops frame the content, not the center.
 			if (item.focal) img.style.objectPosition = `${item.focal.x}% ${item.focal.y}%`;
 			// Aspect drives the "No crop" tile width (definite, avoids clipping).
 			if (item.aspect) el.style.setProperty("--tlm-aspect", String(item.aspect));
-			if (!item.focal || !item.aspect) ensureImageMeta(item);
+			// Cheap no-op when already measured at the current version; re-measures
+			// anything older (see ensureImageMeta).
+			ensureImageMeta(item);
 			el.appendChild(img);
-			el.setAttribute("aria-label", "Image item");
+			el.setAttribute("aria-label", item.text ? `Image item: ${item.text}` : "Image item");
 		} else {
 			const span = document.createElement("span");
 			span.className = "tlm-item-text";
@@ -155,11 +307,20 @@ function init(root: HTMLElement) {
 	}
 
 	// ── Smart crop: detect focal point + aspect ratio from image content ──
+	// Bumped when the measurement itself changes, so boards saved by an older
+	// build get re-measured instead of keeping stale values. v2: added the CORS
+	// opt-in below — before it, every remote (search-added) image silently failed
+	// the pixel read and was stored with a dead-center fallback.
+	const META_VERSION = 2;
 	const focalPending = new Set<string>();
 	function ensureImageMeta(item: Item) {
-		if (!item.src || (item.focal && item.aspect) || focalPending.has(item.id)) return;
+		const measured = item.focal && item.aspect && item.metaV === META_VERSION;
+		const src = srcFor(item);
+		// No src yet means an upload still loading from IndexedDB; hydrateImages
+		// calls back here once the bytes arrive.
+		if (!src || measured || focalPending.has(item.id)) return;
 		focalPending.add(item.id);
-		computeImageMeta(item.src).then((meta) => {
+		computeImageMeta(src).then((meta) => {
 			focalPending.delete(item.id);
 			const it = state.items[item.id];
 			if (!it) return;
@@ -170,18 +331,34 @@ function init(root: HTMLElement) {
 				const im = el.querySelector("img");
 				if (im) im.style.objectPosition = `${meta.focal.x}% ${meta.focal.y}%`;
 			});
-			persist();
+			// Only bank a real measurement. A fallback (unreachable image, blocked
+			// pixels) stays unversioned so the next visit tries again rather than
+			// freezing a center crop in place forever.
+			if (meta.ok) {
+				it.metaV = META_VERSION;
+				persist();
+			}
 		});
 	}
 
 	// Aspect ratio + weighted centroid of "interesting" pixels (saturation +
 	// edge energy). Downscales to ≤48px for speed; falls back on any failure.
+	// `ok` reports whether the pixels were actually readable, so the caller knows
+	// not to persist a guess (see ensureImageMeta).
 	function computeImageMeta(
 		src: string
-	): Promise<{ focal: { x: number; y: number }; aspect: number }> {
+	): Promise<{ focal: { x: number; y: number }; aspect: number; ok: boolean }> {
 		return new Promise((resolve) => {
-			const fallback = { focal: { x: 50, y: 50 }, aspect: 1 };
+			const fallback = { focal: { x: 50, y: 50 }, aspect: 1, ok: false };
 			const img = new Image();
+			// Load remote images under CORS so the canvas stays untainted and
+			// getImageData below is allowed to run. Without this every cross-origin
+			// image (everything added via the web search) threw a SecurityError,
+			// was swallowed by the catch, and got a center crop. Wikimedia serves
+			// `access-control-allow-origin: *`, so this is a straight upgrade; a host
+			// that refuses CORS simply fails to load and takes the fallback, which is
+			// exactly where it ended up before.
+			img.crossOrigin = "anonymous";
 			img.onerror = () => resolve(fallback);
 			img.onload = () => {
 				try {
@@ -196,7 +373,9 @@ function init(root: HTMLElement) {
 					c.width = w;
 					c.height = h;
 					const ctx = c.getContext("2d", { willReadFrequently: true });
-					if (!ctx) return resolve({ focal: { x: 50, y: 50 }, aspect });
+					// No 2D context is an environment failure, not an answer — leave it
+					// unbanked so a later visit can measure properly.
+					if (!ctx) return resolve({ focal: { x: 50, y: 50 }, aspect, ok: false });
 					ctx.drawImage(img, 0, 0, w, h);
 					const d = ctx.getImageData(0, 0, w, h).data;
 					const lum = (i: number) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
@@ -219,13 +398,16 @@ function init(root: HTMLElement) {
 							sw += weight;
 						}
 					}
-					if (sw <= 0) return resolve({ focal: { x: 50, y: 50 }, aspect });
+					// A uniform image (solid colour, blank) has no salient region — dead
+					// centre genuinely IS the right answer here, so bank it.
+					if (sw <= 0) return resolve({ focal: { x: 50, y: 50 }, aspect, ok: true });
 					resolve({
 						focal: {
 							x: Math.round(Math.min(100, Math.max(0, (sx / sw / (w - 1 || 1)) * 100))),
 							y: Math.round(Math.min(100, Math.max(0, (sy / sw / (h - 1 || 1)) * 100))),
 						},
 						aspect,
+						ok: true,
 					});
 				} catch {
 					resolve(fallback);
@@ -246,6 +428,9 @@ function init(root: HTMLElement) {
 		}
 		updatePoolCount();
 		updateUndoRedo();
+		// Catch-all for the paths that change selection then re-render (delete,
+		// undo/redo, keyboard placement).
+		updateTip();
 	}
 
 	function renderTier(tier: Tier): HTMLElement {
@@ -279,7 +464,7 @@ function init(root: HTMLElement) {
 	// placeholder already offers that). Always kept as the pool's last child, and
 	// excluded from drag (no .tlm-item) and export (.no-export).
 	function updatePoolAddTile(empty: boolean) {
-		const existing = poolEl.querySelector<HTMLElement>("[data-pool-add]");
+		const existing = poolEl.querySelector<HTMLButtonElement>("[data-pool-add]");
 		if (empty) {
 			existing?.remove();
 			return;
@@ -323,6 +508,43 @@ function init(root: HTMLElement) {
 		}
 	}
 
+	// ── Targeted DOM updates ──────────────────────────────────
+	// render() rebuilds the whole board, which is right after a structural change
+	// (tiers reordered, undo, a fresh load) but wasteful for the common ones. Adding
+	// an item used to re-create every tile on the board, so adding fifty search
+	// results did fifty full rebuilds — quadratic work, and every image element was
+	// destroyed and re-decoded each time. These do the minimum instead.
+
+	/** Add tiles for items appended to the pool. */
+	function appendPoolItems(items: Item[]) {
+		for (const item of items) poolEl.appendChild(itemNode(item));
+		updatePoolCount(); // also re-seats the "+" tile as the last child
+		updateUndoRedo();
+	}
+
+	/** Drop tiles for items that no longer exist. */
+	function removeItemNodes(ids: string[]) {
+		for (const id of ids) {
+			root.querySelectorAll(`[data-item-id="${id}"]`).forEach((n) => n.remove());
+		}
+		updatePoolCount();
+		updateUndoRedo();
+		updateTip();
+	}
+
+	/** Relocate existing tiles into a zone, keeping their nodes (and loaded images)
+	 *  intact rather than rebuilding them. */
+	function moveItemNodes(ids: string[], zoneId: string) {
+		const zoneEl = root.querySelector<HTMLElement>(`[data-dropzone="${zoneId}"]`);
+		if (!zoneEl) return render(); // zone missing — fall back to a full rebuild
+		for (const id of ids) {
+			const node = root.querySelector<HTMLElement>(`[data-item-id="${id}"]`);
+			if (node) zoneEl.appendChild(node);
+		}
+		updatePoolCount();
+		updateUndoRedo();
+	}
+
 	// ── Sync model from DOM (after a drag) ────────────────────
 	function syncFromDom() {
 		const placement: Placement = { pool: [] };
@@ -343,31 +565,83 @@ function init(root: HTMLElement) {
 		state.items[item.id] = item;
 		(state.placement.pool ||= []).push(item.id);
 	}
-	function addImages(files: FileList | File[]) {
+	async function addImages(files: FileList | File[]) {
 		const imgs = [...files].filter((f) => f.type.startsWith("image/"));
 		if (!imgs.length) return;
 		snapshot();
-		let pending = imgs.length;
-		imgs.forEach((file) => {
-			const reader = new FileReader();
-			reader.onload = () => {
-				addItem({ id: uid(), kind: "image", src: String(reader.result) });
-				if (--pending === 0) {
-					render();
-					persist();
+		let added = 0;
+		let skipped = 0;
+		let storeFailed = false;
+
+		// Shrinking is CPU-bound (decode a full-size photo, scale it, re-encode), so
+		// a folder-sized drop takes real time. Run a few at once to use more than one
+		// core, but only a few: each in-flight file holds a full-resolution bitmap in
+		// memory, and thirty of those at once is how you get a tab killed on a phone.
+		// Results go into a positional array so items still land in the order picked,
+		// regardless of which finishes first.
+		const CONCURRENCY = 3;
+		const prepared: (string | null)[] = new Array(imgs.length).fill(null);
+		let cursor = 0;
+		let done = 0;
+		setUploadProgress(0, imgs.length);
+		await Promise.all(
+			Array.from({ length: Math.min(CONCURRENCY, imgs.length) }, async () => {
+				while (cursor < imgs.length) {
+					const i = cursor++;
+					prepared[i] = await prepareImage(imgs[i]);
+					setUploadProgress(++done, imgs.length);
 				}
-			};
-			reader.readAsDataURL(file);
-		});
+			})
+		);
+		setUploadProgress(0, 0);
+
+		const newItems: Item[] = [];
+		for (const dataUrl of prepared) {
+			if (!dataUrl) {
+				skipped++; // couldn't decode it — keep going, report at the end
+				continue;
+			}
+			const id = uid();
+			imgCache.set(id, dataUrl);
+			const item: Item = { id, kind: "image", stored: true };
+			addItem(item);
+			newItems.push(item);
+			added++;
+			if (!(await putImage(imgKey(id), dataUrl))) storeFailed = true;
+		}
+		if (!added) {
+			// Nothing landed, so the snapshot above describes no change. Drop it
+			// rather than leave an undo step that appears to do nothing.
+			undoStack.pop();
+			updateUndoRedo();
+			warnStorage(
+				skipped === 1
+					? "That file couldn't be read as an image."
+					: `Those ${skipped} files couldn't be read as images.`
+			);
+			return;
+		}
+		appendPoolItems(newItems);
+		persist();
+		// The images are on the board and usable either way — but if they couldn't
+		// be written they won't survive a reload, and staying quiet about that is
+		// exactly the failure this whole change exists to remove.
+		if (storeFailed) {
+			warnStorage("Images couldn't be saved for next time — export your list to keep it.");
+		} else if (skipped) {
+			warnStorage(`${skipped} file${skipped === 1 ? "" : "s"} couldn't be read and ${skipped === 1 ? "was" : "were"} skipped.`);
+		}
 	}
 	// Add a single image by URL (from the search box — a remote Wikipedia thumb or
 	// a self-hosted catalog image). Mirrors addImages but for one already-hosted
-	// URL, so it flows through the same render/persist/undo pipeline.
-	function addImageUrl(src: string) {
+	// URL, so it flows through the same render/persist/undo pipeline. The name
+	// rides along for alt text and as the fallback if the URL later dies.
+	function addImageUrl(src: string, name?: string) {
 		if (!src) return;
 		snapshot();
-		addItem({ id: uid(), kind: "image", src });
-		render();
+		const item: Item = { id: uid(), kind: "image", src, text: name };
+		addItem(item);
+		appendPoolItems([item]); // one new tile, not a whole-board rebuild
 		persist();
 	}
 	// Add one or many text items in a single undo step. Each line becomes an item;
@@ -377,8 +651,9 @@ function init(root: HTMLElement) {
 		const clean = texts.map((t) => t.trim().slice(0, 60)).filter(Boolean);
 		if (!clean.length) return;
 		snapshot();
-		for (const text of clean) addItem({ id: uid(), kind: "text", text });
-		render();
+		const added: Item[] = clean.map((text) => ({ id: uid(), kind: "text" as const, text }));
+		for (const item of added) addItem(item);
+		appendPoolItems(added);
 		persist();
 	}
 
@@ -418,17 +693,37 @@ function init(root: HTMLElement) {
 		persist();
 	}
 
+	// Place items into a zone by id — the keyboard equivalent of a drag. Items keep
+	// their on-board order and are appended to the end of the target, which is where
+	// a drag-to-the-end would put them.
+	function moveItemsToZone(ids: string[], zoneId: string) {
+		if (!ids.length || !(zoneId in state.placement)) return;
+		const ordered = orderIds(ids); // read DOM order before we re-render
+		const moving = new Set(ordered);
+		snapshot();
+		for (const zid of Object.keys(state.placement)) {
+			state.placement[zid] = state.placement[zid].filter((x) => !moving.has(x));
+		}
+		state.placement[zoneId].push(...ordered);
+		// Relocating the existing nodes keeps focus, selection and already-decoded
+		// images intact — a full rebuild would drop all three on every keypress.
+		moveItemNodes(ordered, zoneId);
+		persist();
+		root.querySelector<HTMLElement>(`[data-item-id="${ordered[0]}"]`)?.focus();
+	}
+
 	function removeItems(ids: string[]) {
 		if (!ids.length) return;
 		snapshot();
+		const gone = new Set(ids);
 		for (const id of ids) {
 			delete state.items[id];
-			for (const zid of Object.keys(state.placement)) {
-				state.placement[zid] = state.placement[zid].filter((x) => x !== id);
-			}
 			selection.delete(id);
 		}
-		render();
+		for (const zid of Object.keys(state.placement)) {
+			state.placement[zid] = state.placement[zid].filter((x) => !gone.has(x));
+		}
+		removeItemNodes(ids); // pull just those tiles, leave the rest alone
 		persist();
 	}
 
@@ -541,7 +836,7 @@ function init(root: HTMLElement) {
 		btn.textContent = "Rendering…";
 		boardEl.classList.add("exporting");
 		try {
-			const { toPng } = await import("html-to-image");
+			const { toBlob } = await import("html-to-image");
 
 			// Render bigger + sharper than the on-screen board. We upscale to a
 			// generous baseline width (so the PNG looks "zoomed" and generous even
@@ -570,7 +865,11 @@ function init(root: HTMLElement) {
 					.getPropertyValue("--color-canvas")
 					.trim() || "#ffffff";
 
-			const dataUrl = await toPng(boardEl, {
+			// toBlob over toPng: identical pixels (PNG is lossless), but it hands the
+			// download a real file instead of a multi-megabyte data: URL in the href.
+			// A full board at export scale is easily 10–40MB encoded as text, which
+			// iOS Safari refuses to download.
+			const blob = await toBlob(boardEl, {
 				// scale carries all of the density; keep pixelRatio at 1 so the output
 				// size is exactly boardW*scale × boardH*scale (predictable, no surprise
 				// retina doubling on top).
@@ -586,10 +885,15 @@ function init(root: HTMLElement) {
 				backgroundColor: canvasColor,
 				cacheBust: true,
 			});
+			if (!blob) throw new Error("export produced no image");
+			const url = URL.createObjectURL(blob);
 			const a = document.createElement("a");
 			a.download = `${slug(state.title) || "tier-list"}.png`;
-			a.href = dataUrl;
+			a.href = url;
 			a.click();
+			// The download reads the blob asynchronously, so hold the URL briefly
+			// rather than revoking it out from under the browser.
+			setTimeout(() => URL.revokeObjectURL(url), 60_000);
 		} catch (err) {
 			console.error(err);
 			window.alert("Sorry — export failed. Please try again.");
@@ -737,6 +1041,18 @@ function init(root: HTMLElement) {
 	}
 
 	// ── Selection ─────────────────────────────────────────────
+	// The tip under the board doubles as the keyboard hint: it only advertises the
+	// placement keys while there's something to place, so the shortcut is
+	// discoverable without permanently occupying the UI.
+	const tipIdle = root.querySelector<HTMLElement>("[data-tip-idle]");
+	const tipSelected = root.querySelector<HTMLElement>("[data-tip-selected]");
+	function updateTip() {
+		if (!tipIdle || !tipSelected) return;
+		const active = selection.size > 0;
+		tipIdle.hidden = active;
+		tipSelected.hidden = !active;
+	}
+
 	function toggleSelect(el: HTMLElement) {
 		const id = el.dataset.itemId!;
 		if (selection.has(id)) {
@@ -746,17 +1062,24 @@ function init(root: HTMLElement) {
 			selection.add(id);
 			el.classList.add("selected");
 		}
+		updateTip();
 	}
 	function orderIds(ids: string[]): string[] {
+		// Set membership, not Array.includes: this scans every tile on the board and
+		// now runs on every keyboard placement as well as multi-item drags, so the
+		// nested linear search was quietly quadratic on a large list.
+		const wanted = new Set(ids);
 		const order: string[] = [];
 		root.querySelectorAll<HTMLElement>("[data-item-id]").forEach((n) => {
-			if (ids.includes(n.dataset.itemId!)) order.push(n.dataset.itemId!);
+			const id = n.dataset.itemId!;
+			if (wanted.has(id)) order.push(id);
 		});
 		return order;
 	}
 	function clearSelection() {
 		selection.clear();
 		root.querySelectorAll(".tlm-item.selected").forEach((n) => n.classList.remove("selected"));
+		updateTip();
 	}
 
 	// ── Tier settings modal (rename · recolor · reorder · delete) ──
@@ -917,7 +1240,10 @@ function init(root: HTMLElement) {
 		const target = e.target as HTMLElement;
 		const action = target.closest<HTMLElement>("[data-action]")?.dataset.action;
 		if (action) {
-			({
+			// Typed as a lookup of arbitrary strings, because `action` comes from a
+			// data attribute in the markup — the compiler can't know it's one of these
+			// keys, and the `?.()` already handles a name with no handler.
+			const actions: Record<string, () => void> = {
 				"add-image": () => fileInput.click(),
 				"add-text": openAddText,
 				"add-tier": addTier,
@@ -926,7 +1252,8 @@ function init(root: HTMLElement) {
 				redo,
 				reset,
 				export: exportPng,
-			})[action]?.();
+			};
+			actions[action]?.();
 			return;
 		}
 		if (target.closest(".tlm-remove")) {
@@ -940,22 +1267,36 @@ function init(root: HTMLElement) {
 		}
 	});
 
-	// Tier label editing (contenteditable) — snapshot once per edit session,
-	// and only when a label (not a tier control button) gains focus.
+	// Tier label editing (contenteditable) — one snapshot per edit session, taken
+	// on the FIRST KEYSTROKE rather than on focus. Snapshotting on focus meant
+	// clicking a label and clicking away banked an undo step describing no change,
+	// so the next Ctrl+Z looked broken.
 	let labelDirty = false;
 	tiersEl.addEventListener("focusin", (e) => {
 		if (!(e.target as HTMLElement).classList.contains("tlm-label-text")) return;
-		if (!labelDirty) {
-			snapshot();
-			labelDirty = true;
-		}
+		labelDirty = false;
 	});
 	tiersEl.addEventListener("input", (e) => {
 		const t = e.target as HTMLElement;
 		if (!t.classList.contains("tlm-label-text")) return;
 		const tierId = t.closest<HTMLElement>("[data-tier-id]")!.dataset.tierId!;
 		const tier = state.tiers.find((x) => x.id === tierId);
-		if (tier) tier.label = t.textContent ?? "";
+		if (!tier) return;
+		if (!labelDirty) {
+			snapshot(); // `tier.label` is still the pre-edit value at this point
+			labelDirty = true;
+		}
+		// contenteditable has no maxlength attribute, so enforce the same cap the
+		// tier-settings input uses — otherwise the same field accepts 200 characters
+		// one way and 24 the other. Rewriting the text collapses the caret to the
+		// start, so put it back where the user was typing.
+		let text = t.textContent ?? "";
+		if (text.length > MAX_TIER_LABEL) {
+			text = text.slice(0, MAX_TIER_LABEL);
+			t.textContent = text;
+			caretToEnd(t);
+		}
+		tier.label = text;
 	});
 	tiersEl.addEventListener("focusout", (e) => {
 		if (!(e.target as HTMLElement).classList.contains("tlm-label-text")) return;
@@ -970,8 +1311,16 @@ function init(root: HTMLElement) {
 		}
 	});
 
-	titleEl.addEventListener("focus", () => snapshot());
+	// Same first-keystroke rule as the tier labels above.
+	let titleDirty = false;
+	titleEl.addEventListener("focus", () => {
+		titleDirty = false;
+	});
 	titleEl.addEventListener("input", () => {
+		if (!titleDirty) {
+			snapshot(); // `state.title` is still the pre-edit value at this point
+			titleDirty = true;
+		}
 		state.title = titleEl.value;
 	});
 	titleEl.addEventListener("change", persist);
@@ -1024,7 +1373,7 @@ function init(root: HTMLElement) {
 							results,
 							mode: root.dataset.search === "catalog" ? "catalog" : "web",
 							catalogUrl: root.dataset.catalog || null,
-							onPick: (r) => addImageUrl(r.image),
+							onPick: (r) => addImageUrl(r.image, r.name),
 						});
 					});
 				}
@@ -1045,18 +1394,57 @@ function init(root: HTMLElement) {
 
 	// Keyboard shortcuts
 	window.addEventListener("keydown", (e) => {
+		const target = e.target as HTMLElement | null;
 		const editing =
-			(e.target as HTMLElement)?.isContentEditable ||
-			["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName);
+			target?.isContentEditable || ["INPUT", "TEXTAREA"].includes(target?.tagName ?? "");
 		if (editing) return;
+		// A modal owns the keyboard while it's open — otherwise Delete or a digit
+		// would quietly rearrange the board behind it. (Esc still closes the dialog
+		// natively.)
+		if (root.querySelector("dialog[open]")) return;
+
 		const mod = e.ctrlKey || e.metaKey;
+		const focusedItem = target?.closest<HTMLElement>(".tlm-item") ?? null;
+
 		if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) {
 			e.preventDefault();
 			undo();
-		} else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) {
+			return;
+		}
+		if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) {
 			e.preventDefault();
 			redo();
-		} else if ((e.key === "Delete" || e.key === "Backspace") && selection.size) {
+			return;
+		}
+		if (mod || e.altKey) return; // leave browser/OS combos alone
+
+		// Enter/Space selects the focused tile, matching its role="button".
+		if ((e.key === "Enter" || e.key === " ") && focusedItem) {
+			e.preventDefault(); // Space would otherwise scroll the page
+			toggleSelect(focusedItem);
+			return;
+		}
+		// Digits place items: 1–9 pick a tier by position, 0 sends back to the pool.
+		// Without a way back out, keyboard placement would be one-way.
+		if (/^[0-9]$/.test(e.key)) {
+			// Same rule as dragging (see onPointerDown): acting on a tile that's part
+			// of a multi-selection moves the whole set, but a tile you've merely
+			// tabbed to moves alone. Anything else would mean focusing an unselected
+			// item and watching a different item fly across the board.
+			const focusedId = focusedItem?.dataset.itemId;
+			const ids = focusedId
+				? selection.has(focusedId) && selection.size > 1
+					? [...selection]
+					: [focusedId]
+				: [...selection];
+			if (!ids.length) return;
+			const zone = e.key === "0" ? "pool" : state.tiers[Number(e.key) - 1]?.id;
+			if (!zone) return; // fewer tiers than that
+			e.preventDefault();
+			moveItemsToZone(ids, zone);
+			return;
+		}
+		if ((e.key === "Delete" || e.key === "Backspace") && selection.size) {
 			e.preventDefault();
 			removeItems([...selection]);
 		} else if (e.key === "Escape") {
@@ -1078,10 +1466,27 @@ function init(root: HTMLElement) {
 	} else {
 		render();
 	}
+	// Uploaded image bytes come from IndexedDB, which is asynchronous — so they
+	// arrive just after first paint. That costs nothing in layout terms: the board
+	// structure came from localStorage synchronously above, and every tile is
+	// already sized by CSS (or by the stored aspect ratio in "No crop" mode). This
+	// only paints pixels into boxes that are already the right shape.
+	hydrateImages();
 	window.addEventListener("beforeunload", persist);
 }
 
 // ── Helpers ──────────────────────────────────────────────────
+/** Put the caret at the end of a contenteditable, after rewriting its text. */
+function caretToEnd(el: HTMLElement) {
+	const sel = window.getSelection();
+	if (!sel) return;
+	const range = document.createRange();
+	range.selectNodeContents(el);
+	range.collapse(false);
+	sel.removeAllRanges();
+	sel.addRange(range);
+}
+
 function slug(s: string): string {
 	return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50);
 }

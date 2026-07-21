@@ -3,12 +3,7 @@
 // defaults module) so it's visible and stable on first paint — no layout shift,
 // no waiting on JS. src/scripts/tierlist.ts then adopts this DOM and adds
 // drag-and-drop, tier editing, autosave, undo/redo and PNG export.
-import {
-	DEFAULT_TIERS,
-	DEMO_ITEMS,
-	TEXT_DEMO_ITEMS,
-	pickTextColor,
-} from "../scripts/tierlist-defaults";
+import { DEFAULT_TIERS, pickTextColor } from "../scripts/tierlist-defaults";
 
 interface Props {
 	// Text-only mode hides the image upload chrome (add-images, crop, file drop)
@@ -33,7 +28,6 @@ const {
 	catalog,
 	searchPlaceholder = "Search for anyone or anything — e.g. Messi, Pikachu…",
 } = Astro.props;
-const demoItems = textOnly ? TEXT_DEMO_ITEMS : DEMO_ITEMS;
 const showSearch = !textOnly && !!search;
 ---
 
@@ -229,9 +223,13 @@ const showSearch = !textOnly && !!search;
 			</div>
 			<div class="flex items-center gap-2.5">
 				<span id="tlm-pool-count" class="text-xs text-mute"></span>
+				<!-- Starts disabled: the default board has nothing to clear, and the
+				     engine enables it as soon as an item exists. Rendering it live and
+				     switching it off in JS made it flicker as clickable on load. -->
 				<button
 					type="button"
 					data-action="clear-items"
+					disabled
 					class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-mute transition-colors hover:bg-error-soft hover:text-error disabled:pointer-events-none disabled:opacity-40"
 				>
 					<svg viewBox="0 0 20 20" class="h-3.5 w-3.5" aria-hidden="true"
@@ -301,26 +299,51 @@ const showSearch = !textOnly && !!search;
 			data-dropzone="pool"
 			class="tlm-zone flex min-h-[100px] flex-wrap gap-1.5 rounded-lg bg-canvas-soft p-1.5"
 		>
-			{
-				demoItems.map((item) => (
-					<div
-						class="tlm-item"
-						data-item-id={item.id}
-						tabindex="0"
-						role="button"
-						aria-label={`Text item: ${item.text}`}
-					>
-						<span class="tlm-item-text">{item.text}</span>
-						<button type="button" class="tlm-remove no-export" aria-label="Remove item">×</button>
-					</div>
-				))
-			}
+			<!-- The empty-pool prompt is rendered here rather than injected by the
+			     engine on load. A first-time visitor's pool IS empty, so the server
+			     already knows to show this — injecting it afterwards meant a blank
+			     grey well flashed first. The engine adopts this node and removes it as
+			     soon as the pool has anything in it. -->
+			<button type="button" data-pool-placeholder data-action={textOnly ? "add-text" : "add-image"} class="tlm-pool-empty">
+				{
+					textOnly ? (
+						<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M6 7V5h12v2M12 5v14M9 19h6" />
+						</svg>
+					) : (
+						<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M12 15V4m0 0 4 4m-4-4-4 4" />
+							<path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+						</svg>
+					)
+				}
+				<span class="text-sm font-medium">
+					{textOnly ? "Click to add a text item" : "Drop images here or click to upload"}
+				</span>
+			</button>
 		</div>
 	</div>
 
+	<!-- Shown only if a save actually fails. Saving is silent when it works, so the
+	     one time it doesn't is the one time the user needs telling. -->
+	<p
+		data-storage-warning
+		role="status"
+		hidden
+		class="no-export mt-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-center text-xs text-ink"
+	>
+	</p>
+
+	<!-- One line, two states. While something is selected it explains how to place
+	     it by keyboard; otherwise it's the usual tip. Swapping in place keeps the
+	     shortcut discoverable without adding any permanent chrome. -->
 	<p class="no-export mt-3 text-center text-xs text-mute">
-		Tip: click an item to select · <kbd class="tlm-kbd">Delete</kbd> removes it ·
-		<kbd class="tlm-kbd">Ctrl</kbd>+<kbd class="tlm-kbd">Z</kbd> to undo · everything is saved in your browser
+		<!-- Each variant stays on ONE line: a newline before a <kbd> gets stripped
+		     rather than collapsed to a space, which silently glues the separator to
+		     the key ("·Esc"). Invisible on screen thanks to the key padding, but wrong
+		     when read aloud or copied. -->
+		<span data-tip-idle>Tip: click an item to select · <kbd class="tlm-kbd">Delete</kbd> removes it · <kbd class="tlm-kbd">Ctrl</kbd>+<kbd class="tlm-kbd">Z</kbd> to undo · auto-saved</span>
+		<span data-tip-selected hidden><kbd class="tlm-kbd">1</kbd>–<kbd class="tlm-kbd">9</kbd> sends to a tier · <kbd class="tlm-kbd">0</kbd> back to the pool · <kbd class="tlm-kbd">Delete</kbd> removes · <kbd class="tlm-kbd">Esc</kbd> deselects</span>
 	</p>
 
 	<!-- Confirmation modal (native <dialog>: focus-trap + Esc + backdrop for free) -->
@@ -515,9 +538,6 @@ const showSearch = !textOnly && !!search;
 	}
 	.tlm-mini {
 		@apply grid h-6 w-6 place-items-center rounded-md text-mute transition-colors hover:bg-canvas hover:text-ink;
-	}
-	.tlm-mini-danger {
-		@apply hover:bg-error-soft hover:text-error;
 	}
 	.tlm-gear {
 		@apply grid h-8 w-8 place-items-center rounded-lg border border-hairline bg-canvas text-body shadow-card transition-[transform,color,background-color] duration-150 hover:-translate-y-px hover:bg-canvas-soft-2 hover:text-ink active:scale-95 sm:h-9 sm:w-9;
