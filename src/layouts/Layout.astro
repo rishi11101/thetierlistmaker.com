@@ -13,6 +13,22 @@ const {
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://thetierlistmaker.com");
+
+// Single source of truth for site navigation — used by both the header and the
+// footer, so a new tool page only needs adding here. Labels double as SEO anchor
+// text, so keep them descriptive rather than clever ("Anime tier list", not "Anime").
+const tools = [
+	{ href: "/", label: "Tier list maker" },
+	{ href: "/text-tier-list", label: "Text tier list" },
+	{ href: "/anime-tier-list-maker", label: "Anime tier list" },
+	{ href: "/pokemon-tier-list-maker", label: "Pokémon tier list" },
+];
+
+// Normalize away a trailing slash so the active-page match works whether the host
+// serves /anime-tier-list-maker or /anime-tier-list-maker/.
+const currentPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
+// The header links only to the OTHER tools — no self-link on the page you're on.
+const otherTools = tools.filter((t) => t.href !== currentPath);
 ---
 
 <!doctype html>
@@ -80,11 +96,18 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://thetierlist
 				</a>
 
 				<div class="flex items-center gap-1 sm:gap-2">
-					<a
-						href="/text-tier-list"
-						class="hidden rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink sm:inline-block"
-						>Text tier list</a
-					>
+					<!-- The other three tools. Hidden below md (they'd crowd out the CTA on a
+					     phone); the footer carries the same links on every viewport. -->
+					{
+						otherTools.map((t) => (
+							<a
+								href={t.href}
+								class="hidden whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink md:inline-block"
+							>
+								{t.label}
+							</a>
+						))
+					}
 					<button
 						type="button"
 						id="theme-toggle"
@@ -116,19 +139,47 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://thetierlist
 		</main>
 
 		<footer class="border-t border-hairline bg-canvas">
-			<div
-				class="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-6"
-			>
-				<div class="flex items-center gap-2">
-					<span
-						class="grid h-6 w-6 place-items-center rounded-md bg-ink text-[11px] font-bold text-on-primary"
-						aria-hidden="true">T</span
-					>
+			<div class="mx-auto max-w-[1400px] px-4 py-10 sm:px-6">
+				<!-- Every tool, on every page, at every viewport. This is the site's
+				     primary internal-linking surface — the header list is hidden on
+				     mobile, so the footer is what guarantees each page stays reachable. -->
+				<div class="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
+					<div class="flex items-center gap-2">
+						<span
+							class="grid h-6 w-6 place-items-center rounded-md bg-ink text-[11px] font-bold text-on-primary"
+							aria-hidden="true">T</span
+						>
+						<span class="text-sm font-semibold tracking-tight text-ink">TierList Maker</span>
+					</div>
+
+					<nav aria-label="Tools" class="sm:text-right">
+						<p class="eyebrow">Tools</p>
+						<ul class="mt-3 flex flex-wrap gap-x-6 gap-y-2 sm:justify-end">
+							{
+								tools.map((t) => (
+									<li>
+										<a
+											href={t.href}
+											aria-current={t.href === currentPath ? "page" : undefined}
+											class="text-sm text-body transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
+										>
+											{t.label}
+										</a>
+									</li>
+								))
+							}
+						</ul>
+					</nav>
+				</div>
+
+				<div
+					class="mt-8 flex flex-col items-start justify-between gap-3 border-t border-hairline pt-6 sm:flex-row sm:items-center"
+				>
 					<span class="text-sm text-body"
 						>© {new Date().getFullYear()} TierList Maker · thetierlistmaker.com</span
 					>
+					<p class="eyebrow">Runs 100% in your browser · Nothing uploaded</p>
 				</div>
-				<p class="eyebrow">Runs 100% in your browser · Nothing uploaded</p>
 			</div>
 		</footer>
 

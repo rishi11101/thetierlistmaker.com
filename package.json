@@ -9,12 +9,18 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "catalog:pokemon": "node scripts/build-pokemon.mjs",
+    "catalog:anime": "node scripts/build-anime.mjs",
+    "catalog": "npm run catalog:pokemon && npm run catalog:anime"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "astro": "^7.1.1",
     "html-to-image": "^1.11.13",
     "tailwindcss": "^4.3.3"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.3"
   }
 }

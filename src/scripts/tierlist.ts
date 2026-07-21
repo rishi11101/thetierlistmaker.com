@@ -360,6 +360,16 @@ function init(root: HTMLElement) {
 			reader.readAsDataURL(file);
 		});
 	}
+	// Add a single image by URL (from the search box — a remote Wikipedia thumb or
+	// a self-hosted catalog image). Mirrors addImages but for one already-hosted
+	// URL, so it flows through the same render/persist/undo pipeline.
+	function addImageUrl(src: string) {
+		if (!src) return;
+		snapshot();
+		addItem({ id: uid(), kind: "image", src });
+		render();
+		persist();
+	}
 	// Add one or many text items in a single undo step. Each line becomes an item;
 	// blanks are dropped and each is capped at 60 chars. Shared by the inline
 	// quick-add box and the batch "Add text" modal.
@@ -993,6 +1003,44 @@ function init(root: HTMLElement) {
 				addImages(e.dataTransfer.files);
 			}
 		});
+	}
+
+	// Image search box (web or catalog). The provider module is loaded lazily on
+	// first interaction so it costs nothing at initial page load. tierlist.ts owns
+	// the form submit; search.ts owns fetching + rendering results + click-to-add.
+	if (!textOnly && root.dataset.search) {
+		const form = root.querySelector<HTMLFormElement>("[data-search-form]");
+		const input = root.querySelector<HTMLInputElement>("[data-search-input]");
+		const results = root.querySelector<HTMLElement>("[data-search-results]");
+		if (form && input && results) {
+			let searcher: { run: (q: string) => void } | null = null;
+			let booting: Promise<void> | null = null;
+			const ensure = () => {
+				if (searcher) return Promise.resolve();
+				if (!booting) {
+					booting = import("./search").then(({ mountSearch }) => {
+						searcher = mountSearch({
+							input,
+							results,
+							mode: root.dataset.search === "catalog" ? "catalog" : "web",
+							catalogUrl: root.dataset.catalog || null,
+							onPick: (r) => addImageUrl(r.image),
+						});
+					});
+				}
+				return booting;
+			};
+			// Preload the module the moment the user shows intent, so the first
+			// search feels instant.
+			input.addEventListener("focus", ensure, { once: true });
+			form.addEventListener("submit", async (e) => {
+				e.preventDefault();
+				const q = input.value.trim();
+				if (!q) return;
+				await ensure();
+				searcher?.run(q);
+			});
+		}
 	}
 
 	// Keyboard shortcuts

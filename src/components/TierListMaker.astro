@@ -17,9 +17,24 @@ interface Props {
 	// Separate localStorage key per tool so the two boards never overwrite each
 	// other's saved state.
 	storageKey?: string;
+	// Image search box. "web" = live Wikipedia lookup (any topic); "catalog" =
+	// a static JSON catalog shipped with a topic page, filtered locally with a
+	// Wikipedia fallback. Omitted = no search box (e.g. the text-only tool). The
+	// engine lazy-loads the provider on first interaction (zero cost at load).
+	search?: "web" | "catalog";
+	// Catalog JSON url, required when search === "catalog".
+	catalog?: string;
+	searchPlaceholder?: string;
 }
-const { textOnly = false, storageKey = "tlm-state-v1" } = Astro.props;
+const {
+	textOnly = false,
+	storageKey = "tlm-state-v1",
+	search,
+	catalog,
+	searchPlaceholder = "Search for anyone or anything — e.g. Messi, Pikachu…",
+} = Astro.props;
 const demoItems = textOnly ? TEXT_DEMO_ITEMS : DEMO_ITEMS;
+const showSearch = !textOnly && !!search;
 ---
 
 <section
@@ -29,6 +44,8 @@ const demoItems = textOnly ? TEXT_DEMO_ITEMS : DEMO_ITEMS;
 	data-crop="square"
 	data-mode={textOnly ? "text" : "full"}
 	data-storage-key={storageKey}
+	data-search={showSearch ? search : undefined}
+	data-catalog={showSearch && search === "catalog" ? catalog : undefined}
 >
 	<!-- Toolbar -->
 	<div
@@ -224,6 +241,42 @@ const demoItems = textOnly ? TEXT_DEMO_ITEMS : DEMO_ITEMS;
 				</button>
 			</div>
 		</div>
+		{
+			showSearch && (
+				<div class="mb-2">
+					<form data-search-form role="search" class="flex items-center gap-2">
+						<div class="relative min-w-0 flex-1">
+							<svg
+								viewBox="0 0 20 20"
+								class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-mute"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.7"
+								stroke-linecap="round"
+								aria-hidden="true"
+							>
+								<circle cx="9" cy="9" r="6" />
+								<path d="m17 17-3.5-3.5" />
+							</svg>
+							<input
+								data-search-input
+								type="search"
+								enterkeyhint="search"
+								autocomplete="off"
+								spellcheck="false"
+								placeholder={searchPlaceholder}
+								aria-label="Search for an image to add"
+								class="h-9 w-full min-w-0 rounded-md border border-hairline bg-canvas pl-8 pr-3 text-sm text-ink outline-none placeholder:text-mute focus:border-hairline-strong"
+							/>
+						</div>
+						<button type="submit" class="tlm-btn tlm-btn-primary shrink-0">
+							Search
+						</button>
+					</form>
+					<div data-search-results class="tlm-search-results" hidden aria-live="polite" aria-busy="false" />
+				</div>
+			)
+		}
 		{
 			textOnly && (
 				<form data-quick-add class="mb-2 flex items-center gap-2">
@@ -583,6 +636,63 @@ const demoItems = textOnly ? TEXT_DEMO_ITEMS : DEMO_ITEMS;
 	:global(.tlm-zone.drop-active) {
 		@apply outline-2 outline-dashed outline-link/60;
 		outline-offset: -3px;
+	}
+
+	/* ── Image search (web / catalog providers, rendered at runtime by
+	   search.ts, so the result tiles need :global to escape Astro scoping) ── */
+	.tlm-search-results {
+		@apply mt-2 rounded-lg border border-hairline bg-canvas-soft p-2;
+	}
+	/* Header row: what was searched, plus the dismiss button. Sticks to the top of
+	   the panel so the ✕ stays reachable when a tall result grid scrolls. */
+	:global(.tlm-search-head) {
+		@apply mb-2 flex items-center justify-between gap-2 border-b border-hairline pb-1.5;
+	}
+	:global(.tlm-search-label) {
+		@apply min-w-0 truncate text-xs text-mute;
+	}
+	:global(.tlm-search-close) {
+		@apply grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-full text-mute transition-colors hover:bg-canvas-soft-2 hover:text-ink;
+	}
+	:global(.tlm-search-close svg) {
+		@apply h-3.5 w-3.5;
+	}
+	/* Cap the panel so a wide result set can't push the board off-screen. */
+	:global(.tlm-search-body) {
+		@apply max-h-[42vh] overflow-y-auto overscroll-contain;
+	}
+	:global(.tlm-search-grid) {
+		@apply flex flex-wrap gap-2;
+	}
+	:global(.tlm-search-item) {
+		@apply relative flex w-16 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-md p-1 transition-colors hover:bg-canvas sm:w-[76px];
+		-webkit-tap-highlight-color: transparent;
+	}
+	:global(.tlm-search-item img) {
+		@apply h-14 w-14 rounded bg-canvas-soft-2 object-cover ring-1 ring-hairline sm:h-16 sm:w-16;
+	}
+	:global(.tlm-search-item.added img) {
+		@apply ring-2 ring-success;
+	}
+	:global(.tlm-search-item.added)::after {
+		content: "✓";
+		@apply absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-success text-[11px] font-bold text-white;
+	}
+	:global(.tlm-search-name) {
+		@apply w-full text-center text-[10px] leading-tight text-body;
+		overflow: hidden;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+	}
+	:global(.tlm-search-skel) {
+		@apply h-14 w-14 shrink-0 animate-pulse rounded bg-hairline sm:h-16 sm:w-16;
+	}
+	:global(.tlm-search-msg) {
+		@apply flex flex-wrap items-center gap-2 px-1 py-2 text-sm text-body;
+	}
+	:global(.tlm-search-more) {
+		@apply rounded-full border border-hairline bg-canvas px-3 py-1 text-xs font-medium text-link transition-colors hover:bg-canvas-soft-2;
 	}
 
 	/* Export mode hides all chrome */
