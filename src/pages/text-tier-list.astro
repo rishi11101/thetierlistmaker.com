@@ -106,18 +106,16 @@ const faqLd = {
 	<!-- ── Hero + Tool (above the fold) ───────────────────────── -->
 	<section class="relative overflow-hidden">
 		<div class="mx-auto max-w-[1400px] px-4 pt-8 pb-3 text-center sm:px-6 sm:pt-12">
-			<span
-				class="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-3 py-1 text-xs text-body shadow-card"
+			<!-- Fluid below sm — see index.astro for the reasoning. -->
+			<h1
+				class="display-xl mx-auto max-w-3xl text-balance text-[clamp(1.5rem,8.2vw,2.25rem)] text-ink sm:text-5xl"
 			>
-				<span class="h-1.5 w-1.5 rounded-full bg-success"></span>
-				Text only · No sign-up · Nothing uploaded
-			</span>
-			<h1 class="display-xl mx-auto mt-4 max-w-3xl text-balance text-4xl text-ink sm:text-5xl">
 				Text Tier List Maker
 			</h1>
-			<p class="mx-auto mt-3 max-w-xl text-base text-body">
-				Make a tier list with words — no images needed. Type or paste your items, drag them into S–D
-				tiers, rename and recolor everything, then export a clean PNG.
+			<!-- 15px on phones only; text-base (16px) returns at sm and up. -->
+			<p class="mx-auto mt-3 max-w-xl text-[15px] text-body sm:text-base">
+				Make a tier list with words. Type or paste your items, drag them into S–D tiers, then export
+				a clean PNG. No sign-up needed.
 			</p>
 		</div>
 	</section>

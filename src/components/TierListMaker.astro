@@ -41,10 +41,15 @@ const showSearch = !textOnly && !!search;
 	data-search={showSearch ? search : undefined}
 	data-catalog={showSearch && search === "catalog" ? catalog : undefined}
 >
-	<!-- Toolbar -->
+	<!-- Toolbar.
+	     On a phone this is two deliberate rows — the "add" actions across the top,
+	     history + export beneath — rather than one wrapping row. Left to wrap, the
+	     seven buttons broke wherever they happened to run out of width, which
+	     routinely stranded Undo and Redo on a line of their own. -->
 	<div
-		class="ring-hairline sticky top-[calc(var(--header-height)+8px)] z-30 mb-3 flex flex-wrap items-center gap-1.5 rounded-xl bg-canvas/90 p-2 shadow-card backdrop-blur-md"
+		class="ring-hairline sticky top-[calc(var(--header-height)+8px)] z-30 mb-3 flex flex-col gap-1.5 rounded-xl bg-canvas/90 p-2 shadow-card backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center"
 	>
+		<div class="tlm-bar-adds flex items-center gap-1.5">
 		{
 			!textOnly && (
 				<>
@@ -99,7 +104,11 @@ const showSearch = !textOnly && !!search;
 			>
 			Add tier
 		</button>
+		</div>
 
+		<!-- Row two on mobile; the tail of the single row from sm up, where flex-1
+		     lets the ml-auto below push Export to the far edge. -->
+		<div class="flex items-center gap-1.5 sm:flex-1">
 		<div class="mx-1 hidden h-6 w-px bg-hairline sm:block"></div>
 
 		<button type="button" data-action="undo" class="tlm-btn tlm-btn-icon" title="Undo" aria-label="Undo" disabled>
@@ -142,6 +151,7 @@ const showSearch = !textOnly && !!search;
 				>
 				Export PNG
 			</button>
+		</div>
 		</div>
 	</div>
 
@@ -494,6 +504,21 @@ const showSearch = !textOnly && !!search;
 	}
 	.tlm-btn-danger {
 		@apply border-transparent bg-error text-on-primary hover:bg-error/90;
+	}
+
+	/* Phone: the add buttons split the row evenly instead of sizing to their
+	   labels, so the row is the same shape whether there are two of them (text
+	   tool) or three. Dropping the icon and a point of type is what buys the
+	   width — measured on a 360px screen, the widest label ("Add images") needs
+	   97px against the 101px a third of the row gives it. With the icons in it
+	   needs 127px and the row breaks. */
+	@media (max-width: 639px) {
+		.tlm-bar-adds > .tlm-btn {
+			@apply min-w-0 flex-1 justify-center px-2 text-[13px];
+		}
+		.tlm-bar-adds .tlm-ico {
+			display: none;
+		}
 	}
 	.tlm-select {
 		@apply cursor-pointer rounded-md border border-hairline bg-canvas px-2 py-1 text-xs font-medium text-ink transition-colors hover:bg-canvas-soft-2;

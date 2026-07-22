@@ -47,30 +47,37 @@ const company = [
 // Normalize away a trailing slash so the active-page match works whether the host
 // serves /anime-tier-list-maker or /anime-tier-list-maker/.
 const currentPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
-// The header links only to the OTHER tools — no self-link on the page you're on.
-const otherTools = tools.filter((t) => t.href !== currentPath);
 ---
 
 <!doctype html>
-<html lang="en">
+<!-- Dark is the site default, not a preference we discover at runtime: the tier
+     palette is tuned against it, and the PNG export paints its background from
+     --color-canvas, so the default theme decides what an exported board looks
+     like on Discord/Reddit where these get posted. Shipping the attribute in the
+     markup means dark needs no JS and cannot flash. -->
+<html lang="en" data-theme="dark">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<!-- Resolve theme before first paint so there's no light-mode flash.
-		     Uses saved preference, else the OS setting. -->
+		<!-- The only thing to resolve before first paint is the opposite case:
+		     someone who has explicitly chosen light. Removing the attribute here —
+		     rather than adding one — keeps both themes flash-free. The OS setting is
+		     deliberately not consulted; the toggle is the override. -->
 		<script is:inline>
 			(function () {
 				try {
-					var stored = localStorage.getItem("tlm-theme");
-					var dark = stored
-						? stored === "dark"
-						: window.matchMedia("(prefers-color-scheme: dark)").matches;
-					if (dark) document.documentElement.setAttribute("data-theme", "dark");
+					if (localStorage.getItem("tlm-theme") === "light")
+						document.documentElement.removeAttribute("data-theme");
 				} catch (e) {}
 			})();
 		</script>
 
+		<link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="shortcut icon" href="/favicon.ico" />
+		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="TierList" />
+		<link rel="manifest" href="/site.webmanifest" />
 		<meta name="generator" content={Astro.generator} />
 
 		<!-- Self-hosted fonts (Astro Fonts API). Preload only the primary sans. -->
@@ -108,7 +115,8 @@ const otherTools = tools.filter((t) => t.href !== currentPath);
 		<meta name="twitter:description" content={description} />
 		<meta name="twitter:image" content={ogImage} />
 		<meta name="twitter:image:alt" content={imageAlt} />
-		<meta name="theme-color" content="#ffffff" />
+		<!-- Matches the dark default; the toggle script rewrites it on switch. -->
+		<meta name="theme-color" content="#121212" />
 	</head>
 	<body class="min-h-screen flex flex-col">
 		<a
@@ -123,10 +131,10 @@ const otherTools = tools.filter((t) => t.href !== currentPath);
 			style="height: var(--header-height)"
 		>
 			<nav
-				class="mx-auto flex h-full max-w-[1400px] items-center justify-between px-4 sm:px-6"
+				class="mx-auto flex h-full max-w-[1400px] items-center gap-3 px-4 sm:gap-4 sm:px-6"
 				aria-label="Primary"
 			>
-				<a href="/" class="flex items-center gap-2 font-semibold tracking-tight">
+				<a href="/" class="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
 					<span
 						class="grid h-7 w-7 place-items-center rounded-md bg-ink text-[13px] font-bold text-on-primary"
 						aria-hidden="true">T</span
@@ -134,19 +142,27 @@ const otherTools = tools.filter((t) => t.href !== currentPath);
 					<span class="text-[15px]">TierList Maker</span>
 				</a>
 
-				<div class="flex items-center gap-1 sm:gap-2">
-					<!-- The other three tools. Hidden below md (they'd crowd out the CTA on a
-					     phone); the footer carries the same links on every viewport. -->
+				<!-- Every tool, in a fixed order, with the current one marked — the nav is
+				     a stable map of the site rather than a list that reshuffles as you move
+				     through it. ml-auto floats the row to the right so it sits with the
+				     toggle rather than crowding the logo; below md the whole row moves into
+				     the menu panel, because four labels never fit beside a logo on a phone
+				     and a sideways-scrolling nav is a worse answer than a menu. -->
+				<div class="ml-auto hidden items-center gap-1 md:flex">
 					{
-						otherTools.map((t) => (
+						tools.map((t) => (
 							<a
 								href={t.href}
-								class="hidden whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink md:inline-block"
+								aria-current={t.href === currentPath ? "page" : undefined}
+								class="whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink aria-[current=page]:bg-canvas-soft-2 aria-[current=page]:font-medium aria-[current=page]:text-ink"
 							>
 								{t.label}
 							</a>
 						))
 					}
+				</div>
+
+				<div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 md:ml-4">
 					<button
 						type="button"
 						id="theme-toggle"
@@ -164,13 +180,51 @@ const otherTools = tools.filter((t) => t.href !== currentPath);
 						</svg>
 					</button>
 
-					<a
-						href="#tool"
-						class="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-primary transition-transform hover:-translate-y-px"
-						>Create tier list</a
+					<!-- Mobile only: opens the tool list below. `group` + the aria-expanded
+					     variant swap the icon straight off the button's own ARIA state, so
+					     there's no second flag for the script to keep in sync. -->
+					<button
+						type="button"
+						id="menu-toggle"
+						class="group grid h-9 w-9 place-items-center rounded-full border border-hairline bg-canvas text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink md:hidden"
+						aria-label="Menu"
+						aria-expanded="false"
+						aria-controls="mobile-menu"
 					>
+						<svg class="h-[18px] w-[18px] group-aria-expanded:hidden" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+							<path d="M3 6h14M3 10h14M3 14h14"></path>
+						</svg>
+						<svg class="hidden h-[18px] w-[18px] group-aria-expanded:block" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+							<path d="M5 5l10 10M15 5L5 15"></path>
+						</svg>
+					</button>
 				</div>
 			</nav>
+
+			<!-- The tool list on a phone. Anchored to the header (which is sticky, so it
+			     establishes the containing block) and hidden outright at md, where the
+			     links live in the bar itself. -->
+			<div
+				id="mobile-menu"
+				class="absolute inset-x-0 top-full border-b border-hairline bg-canvas shadow-float md:hidden"
+				hidden
+			>
+				<ul class="mx-auto max-w-[1400px] px-4 py-2">
+					{
+						tools.map((t) => (
+							<li>
+								<a
+									href={t.href}
+									aria-current={t.href === currentPath ? "page" : undefined}
+									class="block rounded-md px-3 py-2.5 text-sm text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink aria-[current=page]:bg-canvas-soft-2 aria-[current=page]:font-medium aria-[current=page]:text-ink"
+								>
+									{t.label}
+								</a>
+							</li>
+						))
+					}
+				</ul>
+			</div>
 		</header>
 
 		<main class="flex-1">
@@ -182,8 +236,12 @@ const otherTools = tools.filter((t) => t.href !== currentPath);
 				<!-- Every tool, on every page, at every viewport. This is the site's
 				     primary internal-linking surface — the header list is hidden on
 				     mobile, so the footer is what guarantees each page stays reachable. -->
-				<div class="flex flex-col gap-10 sm:flex-row sm:items-start sm:justify-between">
-					<div class="max-w-xs">
+				<!-- One grid for all three columns rather than a flex row with the nav
+				     pair pushed to the far edge — at 1400px that left a dead void in the
+				     middle. The brand column takes the extra width so the two nav columns
+				     keep an even rhythm across the row. -->
+				<div class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-12">
+					<div class="col-span-2 max-w-xs sm:col-span-1 lg:col-span-2">
 						<div class="flex items-center gap-2">
 							<span
 								class="grid h-6 w-6 place-items-center rounded-md bg-ink text-[11px] font-bold text-on-primary"
@@ -197,45 +255,43 @@ const otherTools = tools.filter((t) => t.href !== currentPath);
 						</p>
 					</div>
 
-					<div class="grid grid-cols-2 gap-x-10 gap-y-8 sm:gap-x-16">
-						<nav aria-label="Tools">
-							<p class="eyebrow">Tools</p>
-							<ul class="mt-3 space-y-2">
-								{
-									tools.map((t) => (
-										<li>
-											<a
-												href={t.href}
-												aria-current={t.href === currentPath ? "page" : undefined}
-												class="text-sm text-body transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
-											>
-												{t.label}
-											</a>
-										</li>
-									))
-								}
-							</ul>
-						</nav>
+					<nav aria-label="Tools">
+						<p class="eyebrow">Tools</p>
+						<ul class="mt-3 space-y-2">
+							{
+								tools.map((t) => (
+									<li>
+										<a
+											href={t.href}
+											aria-current={t.href === currentPath ? "page" : undefined}
+											class="text-sm text-body transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
+										>
+											{t.label}
+										</a>
+									</li>
+								))
+							}
+						</ul>
+					</nav>
 
-						<nav aria-label="Company">
-							<p class="eyebrow">Company</p>
-							<ul class="mt-3 space-y-2">
-								{
-									company.map((c) => (
-										<li>
-											<a
-												href={c.href}
-												aria-current={c.href === currentPath ? "page" : undefined}
-												class="whitespace-nowrap text-sm text-body transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
-											>
-												{c.label}
-											</a>
-										</li>
-									))
-								}
-							</ul>
-						</nav>
-					</div>
+					<nav aria-label="Company">
+						<p class="eyebrow">Company</p>
+						<ul class="mt-3 space-y-2">
+							{
+								company.map((c) => (
+									<li>
+										<a
+											href={c.href}
+											aria-current={c.href === currentPath ? "page" : undefined}
+											class="whitespace-nowrap text-sm text-body transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
+										>
+											{c.label}
+										</a>
+									</li>
+								))
+							}
+						</ul>
+					</nav>
 				</div>
 
 				<div
@@ -244,12 +300,43 @@ const otherTools = tools.filter((t) => t.href !== currentPath);
 					<span class="text-sm text-body"
 						>© {new Date().getFullYear()} TierList Maker · thetierlistmaker.com</span
 					>
-					<p class="eyebrow">Runs 100% in your browser · Nothing uploaded</p>
 				</div>
 			</div>
 		</footer>
 
 		<script is:inline>
+			(function () {
+				var btn = document.getElementById("menu-toggle");
+				var panel = document.getElementById("mobile-menu");
+				if (!btn || !panel) return;
+				function setOpen(open) {
+					btn.setAttribute("aria-expanded", String(open));
+					panel.hidden = !open;
+				}
+				btn.addEventListener("click", function () {
+					setOpen(btn.getAttribute("aria-expanded") !== "true");
+				});
+				// Anything outside the header dismisses it — the panel overlays the page,
+				// so a tap meant for the content shouldn't have to be aimed twice.
+				document.addEventListener("click", function (e) {
+					if (panel.hidden) return;
+					if (!e.target.closest("header")) setOpen(false);
+				});
+				document.addEventListener("keydown", function (e) {
+					if (e.key !== "Escape" || panel.hidden) return;
+					setOpen(false);
+					btn.focus();
+				});
+				// Growing past the md breakpoint with the menu open would otherwise leave
+				// it stranded: the panel is display:none up there, but the button's
+				// aria-expanded would still claim it's showing.
+				var wide = window.matchMedia("(min-width: 768px)");
+				var onWide = function (e) {
+					if (e.matches) setOpen(false);
+				};
+				wide.addEventListener ? wide.addEventListener("change", onWide) : wide.addListener(onWide);
+			})();
+
 			(function () {
 				var btn = document.getElementById("theme-toggle");
 				if (!btn) return;
