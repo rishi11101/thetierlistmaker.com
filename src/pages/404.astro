@@ -1,0 +1,20 @@
+---
+// Astro builds this to dist/404.html. Static hosts (Netlify, Vercel, Cloudflare
+// Pages, GitHub Pages, S3) serve that automatically for any unmatched path, with
+// a real 404 status — no configuration needed.
+import Layout from "../layouts/Layout.astro";
+import ErrorPage from "../components/ErrorPage.astro";
+---
+
+<Layout
+	title="Page not found (404) — TierList Maker"
+	description="That page doesn't exist. Head back to the tier list maker, or pick one of the other boards."
+	noindex
+>
+	<ErrorPage
+		code="404"
+		heading="This page didn't make the list"
+		message="The link is broken or the page has moved. Nothing you were working on is affected — your tier lists are saved in your browser, not on this page."
+		color="#ffde68"
+	/>
+</Layout>

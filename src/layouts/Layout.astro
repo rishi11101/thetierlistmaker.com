@@ -1,27 +1,47 @@
 ---
 import { Font } from "astro:assets";
 import "../styles/global.css";
+import { TOOLS } from "../site";
 
 interface Props {
 	title?: string;
 	description?: string;
+	// Social share card. Pages can override with a topic-specific image; the
+	// default is the site-wide card in /public.
+	image?: string;
+	imageAlt?: string;
+	// Keep this page out of search results. Used by the error pages, which have
+	// no business ranking for anything.
+	noindex?: boolean;
 }
 
 const {
 	title = "TierList Maker — Free Drag-and-Drop Tier List Creator",
 	description = "Create S/A/B/C/D tier lists in seconds. Drag and drop images or text, rename and recolor tiers, then export a clean PNG. Free, private, no sign-up.",
+	image = "/og.png",
+	imageAlt = "TierList Maker — drag images or text into S, A, B, C and D tiers, then export a PNG.",
+	noindex = false,
 } = Astro.props;
 
-const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://thetierlistmaker.com");
+const site = Astro.site ?? new URL("https://thetierlistmaker.com");
+const canonical = new URL(Astro.url.pathname, site);
+// Absolute URL: og:image is one of the few tags that genuinely requires it —
+// Facebook, X and Slack all refuse to resolve a relative path.
+const ogImage = new URL(image, site);
 
 // Single source of truth for site navigation — used by both the header and the
 // footer, so a new tool page only needs adding here. Labels double as SEO anchor
 // text, so keep them descriptive rather than clever ("Anime tier list", not "Anime").
-const tools = [
-	{ href: "/", label: "Tier list maker" },
-	{ href: "/text-tier-list", label: "Text tier list" },
-	{ href: "/anime-tier-list-maker", label: "Anime tier list" },
-	{ href: "/pokemon-tier-list-maker", label: "Pokémon tier list" },
+const tools = TOOLS;
+
+// Company / legal pages. Footer-only by design — the header is reserved for the
+// tools, which is what people come here for. The footer renders on every page,
+// so these stay one click away from anywhere on the site.
+const company = [
+	{ href: "/about-us", label: "About us" },
+	{ href: "/contact-us", label: "Contact us" },
+	{ href: "/privacy-policy", label: "Privacy policy" },
+	{ href: "/terms-and-conditions", label: "Terms & conditions" },
 ];
 
 // Normalize away a trailing slash so the active-page match works whether the host
@@ -60,15 +80,34 @@ const otherTools = tools.filter((t) => t.href !== currentPath);
 		<title>{title}</title>
 		<meta name="description" content={description} />
 		<link rel="canonical" href={canonical} />
+		<!-- max-image-preview:large opts the OG card into Google's big-thumbnail
+		     treatment in Discover and image-rich results; max-snippet:-1 lifts the
+		     description-length cap. Both are no-ops without the directive. -->
+		<meta
+			name="robots"
+			content={
+				noindex
+					? "noindex, follow"
+					: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+			}
+		/>
 
 		<meta property="og:type" content="website" />
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
 		<meta property="og:url" content={canonical} />
 		<meta property="og:site_name" content="TierList Maker" />
+		<meta property="og:locale" content="en_US" />
+		<meta property="og:image" content={ogImage} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:type" content="image/png" />
+		<meta property="og:image:alt" content={imageAlt} />
 		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="twitter:title" content={title} />
 		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={ogImage} />
+		<meta name="twitter:image:alt" content={imageAlt} />
 		<meta name="theme-color" content="#ffffff" />
 	</head>
 	<body class="min-h-screen flex flex-col">
@@ -143,33 +182,60 @@ const otherTools = tools.filter((t) => t.href !== currentPath);
 				<!-- Every tool, on every page, at every viewport. This is the site's
 				     primary internal-linking surface — the header list is hidden on
 				     mobile, so the footer is what guarantees each page stays reachable. -->
-				<div class="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
-					<div class="flex items-center gap-2">
-						<span
-							class="grid h-6 w-6 place-items-center rounded-md bg-ink text-[11px] font-bold text-on-primary"
-							aria-hidden="true">T</span
-						>
-						<span class="text-sm font-semibold tracking-tight text-ink">TierList Maker</span>
+				<div class="flex flex-col gap-10 sm:flex-row sm:items-start sm:justify-between">
+					<div class="max-w-xs">
+						<div class="flex items-center gap-2">
+							<span
+								class="grid h-6 w-6 place-items-center rounded-md bg-ink text-[11px] font-bold text-on-primary"
+								aria-hidden="true">T</span
+							>
+							<span class="text-sm font-semibold tracking-tight text-ink">TierList Maker</span>
+						</div>
+						<p class="mt-3 text-sm leading-relaxed text-body">
+							Free tier list maker. Rank images or text, then export a clean PNG — no sign-up, no
+							watermark.
+						</p>
 					</div>
 
-					<nav aria-label="Tools" class="sm:text-right">
-						<p class="eyebrow">Tools</p>
-						<ul class="mt-3 flex flex-wrap gap-x-6 gap-y-2 sm:justify-end">
-							{
-								tools.map((t) => (
-									<li>
-										<a
-											href={t.href}
-											aria-current={t.href === currentPath ? "page" : undefined}
-											class="text-sm text-body transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
-										>
-											{t.label}
-										</a>
-									</li>
-								))
-							}
-						</ul>
-					</nav>
+					<div class="grid grid-cols-2 gap-x-10 gap-y-8 sm:gap-x-16">
+						<nav aria-label="Tools">
+							<p class="eyebrow">Tools</p>
+							<ul class="mt-3 space-y-2">
+								{
+									tools.map((t) => (
+										<li>
+											<a
+												href={t.href}
+												aria-current={t.href === currentPath ? "page" : undefined}
+												class="text-sm text-body transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
+											>
+												{t.label}
+											</a>
+										</li>
+									))
+								}
+							</ul>
+						</nav>
+
+						<nav aria-label="Company">
+							<p class="eyebrow">Company</p>
+							<ul class="mt-3 space-y-2">
+								{
+									company.map((c) => (
+										<li>
+											<a
+												href={c.href}
+												aria-current={c.href === currentPath ? "page" : undefined}
+												class="whitespace-nowrap text-sm text-body transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
+											>
+												{c.label}
+											</a>
+										</li>
+									))
+								}
+							</ul>
+						</nav>
+					</div>
 				</div>
 
 				<div

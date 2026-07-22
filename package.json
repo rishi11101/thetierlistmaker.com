@@ -10,11 +10,13 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
+    "og": "node scripts/build-og.mjs",
     "catalog:pokemon": "node scripts/build-pokemon.mjs",
     "catalog:anime": "node scripts/build-anime.mjs",
     "catalog": "npm run catalog:pokemon && npm run catalog:anime"
   },
   "dependencies": {
+    "@astrojs/sitemap": "^3.7.3",
     "@tailwindcss/vite": "^4.3.3",
     "astro": "^7.1.1",
     "html-to-image": "^1.11.13",

@@ -1,0 +1,74 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { SITE_EMAIL } from "../site";
+
+const title = "Contact Us — TierList Maker";
+const description =
+	"Get in touch with TierList Maker — bug reports, feature requests, copyright enquiries and general questions.";
+
+const jsonLd = {
+	"@context": "https://schema.org",
+	"@type": "ContactPage",
+	name: "Contact TierList Maker",
+	url: "https://thetierlistmaker.com/contact-us",
+	mainEntity: {
+		"@type": "Organization",
+		name: "TierList Maker",
+		url: "https://thetierlistmaker.com",
+		email: SITE_EMAIL,
+	},
+};
+---
+
+<Layout title={title} description={description}>
+	<section class="border-b border-hairline bg-canvas">
+		<div class="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+			<p class="eyebrow">Contact</p>
+			<h1 class="display-lg mt-3 text-balance text-3xl text-ink sm:text-4xl">Get in touch</h1>
+			<p class="mt-4 text-base leading-relaxed text-body">
+				One address, read by a human. Bug reports, feature requests and copyright enquiries all
+				welcome.
+			</p>
+			<a
+				href={`mailto:${SITE_EMAIL}`}
+				class="mt-6 inline-flex items-center gap-2 rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-on-primary transition-transform hover:-translate-y-px"
+			>
+				<svg
+					viewBox="0 0 20 20"
+					class="h-[18px] w-[18px]"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.6"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<rect x="2.5" y="4.5" width="15" height="11" rx="2"></rect>
+					<path d="m3 6 7 5 7-5"></path>
+				</svg>
+				{SITE_EMAIL}
+			</a>
+		</div>
+	</section>
+
+	<section class="bg-canvas">
+		<div class="prose-page mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+			<h2>Response times</h2>
+			<p>
+				This is a small operation, so replies aren't instant — but everything gets read, and
+				copyright enquiries are prioritised. Please include as much detail as you can the first time
+				round; it saves a round-trip.
+			</p>
+
+			<h2>Related</h2>
+			<p>
+				You may find what you need in the FAQs on each tool page, or in our <a href="/privacy-policy"
+					>Privacy Policy</a
+				> and <a href="/terms-and-conditions">Terms &amp; Conditions</a>. There's more about the project
+				on the <a href="/about-us">about page</a>.
+			</p>
+		</div>
+	</section>
+
+	<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+</Layout>

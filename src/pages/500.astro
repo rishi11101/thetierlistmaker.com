@@ -1,0 +1,36 @@
+---
+// NOTE: this site builds to static HTML, so Astro itself can never throw a 500 —
+// there's no server running our code at request time. Astro's automatic 500
+// handling only applies to on-demand (SSR) output.
+//
+// This page therefore exists for the HOST to point at, for the cases where the
+// platform itself fails: an origin outage, a bad deploy, a misconfigured proxy.
+// It has to be wired up in your host's config to actually be served, e.g.
+//
+//   Netlify  (netlify.toml)
+//     [[redirects]]
+//     from = "/*"
+//     to = "/500/"
+//     status = 500
+//     conditions = {Role = []}   # only as an error fallback
+//
+//   Cloudflare Pages / Vercel — configure a custom error page or rewrite rule.
+//
+// Without that wiring it's simply an unreachable page, which is harmless. It is
+// noindexed either way so it can never surface in search.
+import Layout from "../layouts/Layout.astro";
+import ErrorPage from "../components/ErrorPage.astro";
+---
+
+<Layout
+	title="Something went wrong (500) — TierList Maker"
+	description="Something went wrong on our end. Try again in a moment, or head back to the tier list maker."
+	noindex
+>
+	<ErrorPage
+		code="500"
+		heading="Something broke on our end"
+		message="This one's our fault, not yours. Try reloading in a moment — and your tier lists are safe either way, since they're stored in your own browser rather than on a server."
+		color="#ff7a7a"
+	/>
+</Layout>

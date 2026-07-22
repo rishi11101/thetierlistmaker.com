@@ -1,0 +1,144 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { SITE_EMAIL, LEGAL_UPDATED } from "../site";
+
+const title = "Terms & Conditions — TierList Maker";
+const description =
+	"The terms covering use of TierList Maker: what the free service provides, your responsibilities for content you add, third-party rights, and liability.";
+---
+
+<Layout title={title} description={description}>
+	<section class="border-b border-hairline bg-canvas">
+		<div class="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+			<p class="eyebrow">Legal</p>
+			<h1 class="display-lg mt-3 text-balance text-3xl text-ink sm:text-4xl">Terms &amp; Conditions</h1>
+			<p class="mt-3 text-sm text-mute">Last updated: {LEGAL_UPDATED}</p>
+		</div>
+	</section>
+
+	<section class="bg-canvas">
+		<div class="prose-page mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+			<div class="lede">
+				<p>
+					<strong>The short version:</strong> the tools are free, provided as they are, and you're welcome
+					to use whatever you make with them however you like. You're responsible for the content you
+					put on a board, and for respecting other people's rights when you share the result.
+				</p>
+			</div>
+
+			<h2>1. Agreement to these terms</h2>
+			<p>
+				By using thetierlistmaker.com you agree to these terms. If you don't agree with them, please
+				don't use the site. We may update these terms from time to time; the date at the top shows
+				when they last changed, and continuing to use the site after a change means you accept the
+				updated version.
+			</p>
+
+			<h2>2. The service</h2>
+			<p>
+				TierList Maker provides free, browser-based tools for creating tier lists. No account is
+				required and no payment is taken. The tools run entirely on your own device — there is no
+				server-side processing of your boards.
+			</p>
+			<p>
+				We may change, add, suspend or remove features at any time without notice. We also don't
+				guarantee that the site will always be available or free of faults; it may go offline for
+				maintenance, or permanently.
+			</p>
+
+			<h2>3. Your content</h2>
+			<p>
+				Anything you add to a board — images you upload, text you type, and the arrangement you
+				create — is yours. Because it stays in your browser, we never receive it, never store it, and
+				claim no rights over it whatsoever. Exported PNG files are yours to use for any purpose,
+				including commercially.
+			</p>
+			<p>
+				You are responsible for what you add. By using the tools you confirm that you have the right
+				to use any image you upload, and that your content is not unlawful, defamatory, hateful, or
+				infringing on someone else's rights.
+			</p>
+
+			<h2>4. Acceptable use</h2>
+			<p>You agree not to:</p>
+			<ul>
+				<li>Use the site for anything unlawful, or to harass, defame or target any individual</li>
+				<li>
+					Attempt to disrupt the site, or interfere with anyone else's use of it
+				</li>
+				<li>
+					Use automated systems to scrape the site or its catalogue data in a way that places
+					unreasonable load on it
+				</li>
+				<li>
+					Misrepresent an export as coming from, or being endorsed by, a rights holder whose material
+					appears in it
+				</li>
+			</ul>
+
+			<h2>5. Third-party names, artwork and trademarks</h2>
+			<p>
+				The anime and Pokémon boards include reference images and titles to help you identify what
+				you're ranking. All such names, characters, artwork and trademarks remain the property of
+				their respective owners.
+			</p>
+			<p>
+				Pokémon and all related names are trademarks of Nintendo, Creatures Inc. and GAME FREAK Inc.
+				Anime titles and cover art belong to their respective studios, publishers and licensors. This
+				site is <strong>not affiliated with, endorsed by, or sponsored by</strong> any of them. The material
+				is included for identification purposes so that users can build and discuss rankings, which we
+				consider a nominative and referential use.
+			</p>
+			<p>
+				Images returned by the search box come from Wikipedia and Wikimedia Commons and remain
+				subject to their own individual licences and copyright status. It is your responsibility to
+				check the licence of any image before republishing an export commercially.
+			</p>
+			<p>
+				If you are a rights holder and believe material on this site should be removed, please email <a
+					href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a
+				> with details of the material and your rights in it, and we will review and act on it promptly.
+			</p>
+
+			<h2>6. Our content</h2>
+			<p>
+				The design, layout, written content and source code of this site belong to us. You may not
+				copy or redistribute the site itself as your own product, though you are of course free to
+				link to it, write about it, and share anything you create with it.
+			</p>
+
+			<h2>7. No warranty</h2>
+			<p>
+				The tools are provided "as is" and "as available", without warranty of any kind, whether
+				express or implied. We don't warrant that the site will be uninterrupted, error-free, or
+				suitable for any particular purpose.
+			</p>
+			<p>
+				This matters in one practical way worth stating plainly: <strong
+					>your work is saved only in your own browser</strong
+				>. Clearing your browsing data, using private browsing, a browser evicting storage under
+				pressure, or switching device will lose it. We cannot recover a lost board, because we never
+				had a copy. If a tier list matters to you, export it as a PNG.
+			</p>
+
+			<h2>8. Limitation of liability</h2>
+			<p>
+				To the fullest extent permitted by law, we are not liable for any indirect, incidental or
+				consequential loss arising from your use of the site — including lost work, lost data, or
+				lost profits. Nothing in these terms excludes liability that cannot lawfully be excluded.
+			</p>
+
+			<h2>9. External links</h2>
+			<p>
+				This site links to external websites that we don't control, and we're not responsible for
+				their content, availability or privacy practices.
+			</p>
+
+			<h2>10. Contact</h2>
+			<p>
+				Questions about these terms can go to <a href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a>. See
+				also our <a href="/privacy-policy">Privacy Policy</a>.
+			</p>
+		</div>
+	</section>
+</Layout>

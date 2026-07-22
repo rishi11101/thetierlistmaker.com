@@ -1,0 +1,123 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { SITE_EMAIL } from "../site";
+
+const title = "About Us — TierList Maker";
+const description =
+	"Why TierList Maker exists: a fast, free tier list maker that needs no account, adds no watermark, and keeps everything you make in your own browser.";
+
+// Modest and factual — no invented founding date, headcount or awards.
+const jsonLd = {
+	"@context": "https://schema.org",
+	"@type": "AboutPage",
+	name: "About TierList Maker",
+	url: "https://thetierlistmaker.com/about-us",
+	mainEntity: {
+		"@type": "Organization",
+		name: "TierList Maker",
+		url: "https://thetierlistmaker.com",
+		email: SITE_EMAIL,
+		description:
+			"Free browser-based tier list maker. Rank images or text into custom tiers and export a watermark-free PNG.",
+	},
+};
+---
+
+<Layout title={title} description={description}>
+	<section class="border-b border-hairline bg-canvas">
+		<div class="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+			<p class="eyebrow">About</p>
+			<h1 class="display-lg mt-3 text-balance text-3xl text-ink sm:text-4xl">
+				A tier list maker that gets out of the way
+			</h1>
+			<p class="mt-4 text-base leading-relaxed text-body">
+				TierList Maker is a free tool for ranking things — anything — into tiers, and then sharing
+				the result as a clean image.
+			</p>
+		</div>
+	</section>
+
+	<section class="bg-canvas">
+		<div class="prose-page mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+			<h2>Why we built it</h2>
+			<p>
+				Making a tier list is a five-minute idea. Most tools turn it into a twenty-minute chore:
+				create an account, sit through an ad, pick from a template list that doesn't include what you
+				wanted, and then find your export stamped with somebody's logo across the corner. Worse, a
+				lot of them lose your board the moment you refresh the page.
+			</p>
+			<p>
+				We wanted the version where you land on the page and the board is already there. No sign-up
+				wall, no watermark, no waiting. That's the whole idea, and every decision in the tool follows
+				from it.
+			</p>
+
+			<h2>What we believe about tools like this</h2>
+			<ul>
+				<li>
+					<strong>The tool should be the page.</strong> The board is above the fold and interactive on
+					first paint. You shouldn't have to click "Get started" to reach the thing you came for.
+				</li>
+				<li>
+					<strong>Your work is yours.</strong> Images are processed and stored on your own device. We
+					have no server that receives them, which means there's no account to create and nothing of yours
+					sitting in our database.
+				</li>
+				<li>
+					<strong>Free should mean free.</strong> No watermark, no export limit, no resolution cap, no
+					"upgrade to remove branding".
+				</li>
+				<li>
+					<strong>Fast is a feature.</strong> Fonts are self-hosted, there are no trackers or ad scripts,
+					and catalogue searches filter locally rather than waiting on a server.
+				</li>
+				<li>
+					<strong>Touch is not an afterthought.</strong> The drag-and-drop is pointer-based, so ranking
+					on a phone works the same as on a desktop.
+				</li>
+			</ul>
+
+			<h2>What's here</h2>
+			<p>Four boards, each set up for a different kind of ranking:</p>
+			<ul>
+				<li>
+					<a href="/">Tier list maker</a> — the general-purpose board. Upload images, paste from your
+					clipboard, or search any subject to pull in artwork.
+				</li>
+				<li>
+					<a href="/text-tier-list">Text tier list maker</a> — for ranking words instead of pictures. Type
+					or paste a whole list at once.
+				</li>
+				<li>
+					<a href="/anime-tier-list-maker">Anime tier list maker</a> — 400+ anime with cover art already
+					built in.
+				</li>
+				<li>
+					<a href="/pokemon-tier-list-maker">Pokémon tier list maker</a> — every species in the National
+					Pokédex, with official artwork.
+				</li>
+			</ul>
+			<p>
+				They share the same engine, so anything you learn on one board — the number-key shortcuts,
+				renaming tiers, undo — works on all of them.
+			</p>
+
+			<h2>How it's paid for</h2>
+			<p>
+				Honestly: it isn't, much. There are no ads, no subscriptions and no data being sold, because
+				there is no data to sell. The site is static and cheap to run, which is what makes giving it
+				away workable.
+			</p>
+
+			<h2>Get in touch</h2>
+			<p>
+				Found a bug, want a catalogue expanded, or think something could work better? We genuinely
+				want to hear it — email <a href={`mailto:${SITE_EMAIL}`}>{SITE_EMAIL}</a> or use the <a
+					href="/contact-us">contact page</a
+				>. Feature requests from people actually making tier lists are how the tool improves.
+			</p>
+		</div>
+	</section>
+
+	<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+</Layout>
