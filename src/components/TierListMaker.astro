@@ -661,6 +661,88 @@ const showSearch = !textOnly && !!search;
 		-webkit-line-clamp: 3;
 		-webkit-box-orient: vertical;
 	}
+	/* ── Text item tones ──────────────────────────────────────────────
+	   A text item used to be a flat gray chip, so a pool of twenty read as
+	   one gray wall with nothing separating an item from its neighbours.
+	   Each now takes a hue from a fixed set of eight, picked from its own
+	   text (see toneFor in tierlist.ts) — the same word always lands on the
+	   same color, so a board looks identical after a reload with nothing
+	   extra saved in the state.
+
+	   A tone is ONE hue angle, not three hand-picked hex values: fill, edge
+	   and label are all derived from it in oklch, which keeps chroma even
+	   across hues (a plain HSL ramp makes yellow glaring and blue muddy at
+	   identical numbers) and means the dark theme only has to restate the
+	   lightness constants. */
+	:global([data-tone="0"]) {
+		--tlm-tone-h: 25;
+	} /* red */
+	:global([data-tone="1"]) {
+		--tlm-tone-h: 55;
+	} /* orange */
+	/* 80, not the 90 that sits mid-way to green: below L 0.4 that hue turns
+	   olive, and the dark theme puts the fill exactly there. */
+	:global([data-tone="2"]) {
+		--tlm-tone-h: 80;
+	} /* amber */
+	:global([data-tone="3"]) {
+		--tlm-tone-h: 145;
+	} /* green */
+	:global([data-tone="4"]) {
+		--tlm-tone-h: 190;
+	} /* teal */
+	:global([data-tone="5"]) {
+		--tlm-tone-h: 250;
+	} /* blue */
+	:global([data-tone="6"]) {
+		--tlm-tone-h: 295;
+	} /* violet */
+	:global([data-tone="7"]) {
+		--tlm-tone-h: 345;
+	} /* pink */
+
+	:global([data-tone]) {
+		--tlm-tone-fill-a: oklch(0.96 0.05 var(--tlm-tone-h));
+		--tlm-tone-fill-b: oklch(0.895 0.098 var(--tlm-tone-h));
+		--tlm-tone-edge: oklch(0.8 0.12 var(--tlm-tone-h));
+		--tlm-tone-text: oklch(0.4 0.14 var(--tlm-tone-h));
+	}
+	/* Dark: the tint has to sit ABOVE the canvas rather than below it, so the
+	   fill lightens instead of deepening and the label flips to the pale end
+	   of the hue. Stated as variable overrides — not as a second set of paint
+	   rules — so both themes paint through the identical selectors below and
+	   the .selected ring keeps winning on source order in either one. */
+	:global(:root[data-theme="dark"] [data-tone]) {
+		--tlm-tone-fill-a: oklch(0.385 0.075 var(--tlm-tone-h));
+		--tlm-tone-fill-b: oklch(0.3 0.055 var(--tlm-tone-h));
+		--tlm-tone-edge: oklch(0.5 0.09 var(--tlm-tone-h));
+		--tlm-tone-text: oklch(0.9 0.07 var(--tlm-tone-h));
+	}
+
+	/* The ghost is a clone with .tlm-item stripped, so it needs naming
+	   separately — without it a dragged text chip loses its fill mid-drag and
+	   the label floats over the page. */
+	:global(.tlm-item[data-tone]),
+	:global(.tlm-ghost[data-tone]) {
+		background-image: linear-gradient(155deg, var(--tlm-tone-fill-a), var(--tlm-tone-fill-b));
+	}
+	/* The chip's hairline, tinted to match instead of left gray. Restated as a
+	   box-shadow rather than a --tw-ring-color override, because ring-hairline
+	   here is the project's own @utility (global.css) that hard-sets this exact
+	   inset shadow — it never reads Tailwind's ring variables. Same shape, so a
+	   toned chip and a plain one still have an identical edge weight.
+
+	   Left at .tlm-item[data-tone] specificity and placed ABOVE .selected below,
+	   so the blue selection ring — a real ring utility — still wins on source
+	   order. The ghost is excluded to keep its own link-colored ring. */
+	:global(.tlm-item[data-tone]) {
+		box-shadow: inset 0 0 0 1px var(--tlm-tone-edge);
+	}
+	:global(.tlm-item[data-tone] .tlm-item-text),
+	:global(.tlm-ghost[data-tone] .tlm-item-text) {
+		color: var(--tlm-tone-text);
+	}
+
 	:global(.tlm-item.selected) {
 		@apply ring-2 ring-link;
 	}

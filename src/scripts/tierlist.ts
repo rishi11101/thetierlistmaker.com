@@ -30,6 +30,23 @@ const SWATCHES = [
 // TierListMaker.astro — the label is editable from both places.
 const MAX_TIER_LABEL = 24;
 
+// Number of color buckets a text item can land in. Must match the [data-tone]
+// hue rules in TierListMaker.astro.
+const TONE_COUNT = 8;
+
+/** Pick a color bucket for a text item from the text itself.
+ *
+ * Deliberately derived rather than stored: a hash means the same word always
+ * gets the same color — across a reload, across the four boards, and across
+ * devices — without adding a field to `state` that every existing saved board
+ * would be missing. Random assignment would have needed all three of a state
+ * field, a migration, and a re-roll on every undo snapshot. */
+function toneFor(text: string): number {
+	let h = 0;
+	for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
+	return Math.abs(h) % TONE_COUNT;
+}
+
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ── Root elements ──────────────────────────────────────────────
@@ -294,6 +311,11 @@ function init(root: HTMLElement) {
 			span.className = "tlm-item-text";
 			span.textContent = item.text ?? "";
 			el.appendChild(span);
+			// Colors the chip (see the [data-tone] rules in TierListMaker.astro).
+			// Set only on real text items — the fallback caption an image tile grows
+			// when its picture is missing stays neutral, so a dead image still reads
+			// as a dead image rather than as a text item.
+			el.dataset.tone = String(toneFor(item.text ?? ""));
 			el.setAttribute("aria-label", `Text item: ${item.text ?? ""}`);
 		}
 		const rm = document.createElement("button");
