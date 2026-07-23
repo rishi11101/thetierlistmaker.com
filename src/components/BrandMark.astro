@@ -1,0 +1,31 @@
+---
+// Brand mark — the stacked tier rows (S / B / C colors) inside a dark app tile.
+// Same art as the browser-tab favicon, rebuilt as inline SVG so it stays crisp
+// at any size, adds no network request, and reserves a fixed box (CLS-safe).
+//
+// Colors are hardcoded rather than the recolorable --color-tier-* tokens: the
+// logo must stay fixed when a user recolors their board, and it must match the
+// favicon, which is also fixed. The tile stays dark in both themes (app-icon
+// convention); a faint inset stroke keeps its edge visible on the dark header
+// without needing a theme-conditional utility.
+interface Props {
+	class?: string;
+}
+const { class: className } = Astro.props;
+---
+
+<svg
+	class={className}
+	viewBox="0 0 32 32"
+	width="32"
+	height="32"
+	fill="none"
+	aria-hidden="true"
+>
+	<rect width="32" height="32" rx="7.5" fill="#171717"></rect>
+	<rect x="0.5" y="0.5" width="31" height="31" rx="7" stroke="#ffffff" stroke-opacity="0.09"
+	></rect>
+	<rect x="6" y="7" width="20" height="4" rx="2" fill="#ff7a7a"></rect>
+	<rect x="6" y="14" width="15" height="4" rx="2" fill="#ffde68"></rect>
+	<rect x="6" y="21" width="10" height="4" rx="2" fill="#9be17f"></rect>
+</svg>

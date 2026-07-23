@@ -521,7 +521,7 @@ function init(root: HTMLElement) {
 			ph.className = "tlm-pool-empty";
 			ph.innerHTML = textOnly
 				? '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7V5h12v2M12 5v14M9 19h6"/></svg>' +
-					'<span class="text-sm font-medium">Click to add a text item</span>'
+					'<span class="text-sm font-medium">Click to add items — type or paste a whole list</span>'
 				: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0 4 4m-4-4-4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>' +
 					'<span class="text-sm font-medium">Drop images here or click to upload</span>';
 			poolEl.appendChild(ph);
