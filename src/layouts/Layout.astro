@@ -118,6 +118,21 @@ const currentPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
 		<meta name="twitter:image:alt" content={imageAlt} />
 		<!-- Matches the dark default; the toggle script rewrites it on switch. -->
 		<meta name="theme-color" content="#121212" />
+
+		<!-- Google tag (gtag.js) -->
+		<script
+			is:inline
+			async
+			src="https://www.googletagmanager.com/gtag/js?id=G-VWNDYXV3H5"></script>
+		<script is:inline>
+			window.dataLayer = window.dataLayer || [];
+			function gtag() {
+				dataLayer.push(arguments);
+			}
+			gtag("js", new Date());
+
+			gtag("config", "G-VWNDYXV3H5");
+		</script>
 	</head>
 	<body class="min-h-screen flex flex-col">
 		<a
