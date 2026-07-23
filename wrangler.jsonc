@@ -2,6 +2,10 @@
   "name": "thetierlistmaker",
   "compatibility_date": "2026-07-23",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    // Serve dist/404.html on any unmatched route. Without this, Workers Static
+    // Assets defaults to "none" and returns an empty-body 404 instead of our
+    // custom page (Pages does this automatically; Workers needs it explicit).
+    "not_found_handling": "404-page"
   }
 }
