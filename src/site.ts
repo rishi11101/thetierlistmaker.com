@@ -17,7 +17,7 @@ export const LEGAL_UPDATED = "22 July 2026";
  *  keep them descriptive ("Anime tier list", not "Anime"). */
 export const TOOLS = [
 	{ href: "/", label: "Tier list maker" },
-	{ href: "/text-tier-list", label: "Text tier list" },
-	{ href: "/anime-tier-list-maker", label: "Anime tier list" },
-	{ href: "/pokemon-tier-list-maker", label: "Pokémon tier list" },
+	{ href: "/text-tier-list/", label: "Text tier list" },
+	{ href: "/anime-tier-list-maker/", label: "Anime tier list" },
+	{ href: "/pokemon-tier-list-maker/", label: "Pokémon tier list" },
 ];

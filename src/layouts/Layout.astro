@@ -39,15 +39,18 @@ const tools = TOOLS;
 // tools, which is what people come here for. The footer renders on every page,
 // so these stay one click away from anywhere on the site.
 const company = [
-	{ href: "/about-us", label: "About us" },
-	{ href: "/contact-us", label: "Contact us" },
-	{ href: "/privacy-policy", label: "Privacy policy" },
-	{ href: "/terms-and-conditions", label: "Terms & conditions" },
+	{ href: "/about-us/", label: "About us" },
+	{ href: "/contact-us/", label: "Contact us" },
+	{ href: "/privacy-policy/", label: "Privacy policy" },
+	{ href: "/terms-and-conditions/", label: "Terms & conditions" },
 ];
 
-// Normalize away a trailing slash so the active-page match works whether the host
-// serves /anime-tier-list-maker or /anime-tier-list-maker/.
-const currentPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
+// Normalize away a trailing slash so the active-page match works regardless of
+// slash form: nav hrefs are written with a trailing slash (to match the canonical
+// URLs the site serves), while Astro.url.pathname may or may not carry one, so
+// both sides get stripped before comparing.
+const normalize = (p: string) => p.replace(/\/+$/, "") || "/";
+const currentPath = normalize(Astro.url.pathname);
 ---
 
 <!doctype html>
@@ -166,7 +169,7 @@ const currentPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
 						tools.map((t) => (
 							<a
 								href={t.href}
-								aria-current={t.href === currentPath ? "page" : undefined}
+								aria-current={normalize(t.href) === currentPath ? "page" : undefined}
 								class="whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink aria-[current=page]:bg-canvas-soft-2 aria-[current=page]:font-medium aria-[current=page]:text-ink"
 							>
 								{t.label}
@@ -228,7 +231,7 @@ const currentPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
 							<li>
 								<a
 									href={t.href}
-									aria-current={t.href === currentPath ? "page" : undefined}
+									aria-current={normalize(t.href) === currentPath ? "page" : undefined}
 									class="block rounded-md px-3 py-2.5 text-sm text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink aria-[current=page]:bg-canvas-soft-2 aria-[current=page]:font-medium aria-[current=page]:text-ink"
 								>
 									{t.label}
@@ -273,7 +276,7 @@ const currentPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
 									<li>
 										<a
 											href={t.href}
-											aria-current={t.href === currentPath ? "page" : undefined}
+											aria-current={normalize(t.href) === currentPath ? "page" : undefined}
 											class="text-sm text-body transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
 										>
 											{t.label}
@@ -292,7 +295,7 @@ const currentPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
 									<li>
 										<a
 											href={c.href}
-											aria-current={c.href === currentPath ? "page" : undefined}
+											aria-current={normalize(c.href) === currentPath ? "page" : undefined}
 											class="whitespace-nowrap text-sm text-body transition-colors hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
 										>
 											{c.label}
