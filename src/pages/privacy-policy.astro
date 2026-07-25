@@ -22,8 +22,8 @@ const description =
 				<p>
 					<strong>The short version:</strong> we don’t have accounts,
 					and we have no server that receives your tier lists. Everything you make stays in
-					your own browser. The only time your device talks to anyone else is when you use the image
-					search, which asks Wikipedia for results.
+					your own browser. The only things that leave your device are anonymous page-view stats
+					and, if you use the image search, the term you searched for.
 				</p>
 			</div>
 
@@ -36,8 +36,9 @@ const description =
 
 			<h2>Information we collect</h2>
 			<p>
-				None. There is no sign-up, no login, no newsletter, no contact form and no comment system, so
-				there is nothing for us to collect. Specifically, we do not:
+				Nothing that identifies you. There is no sign-up, no login, no newsletter, no contact form
+				and no comment system, so there is nothing personal for us to collect. Specifically, we do
+				not:
 			</p>
 			<ul>
 				<li>Ask for your name, email address or any other personal detail to use the tools</li>
@@ -68,6 +69,14 @@ const description =
 				They live here rather than in local storage because photos are far too large for it. These
 				bytes are resized in your browser before being saved and are never sent anywhere.
 			</p>
+			<h3>Cookies</h3>
+			<p>
+				Two, both set by Google Analytics: <code>_ga</code> and <code>_ga_VWNDYXV3H5</code>. Each
+				holds a randomly generated number, which is what lets a returning visitor be counted as one
+				person rather than two. They carry no name, no email and nothing about what you ranked.
+				There's more on what that measures under Hosting, logs and analytics below.
+			</p>
+
 			<h3>Clearing it</h3>
 			<p>
 				You are in full control of all of it. Clearing your browsing data for this site — or using
@@ -77,7 +86,8 @@ const description =
 
 			<h2>Image search and Wikipedia</h2>
 			<p>
-				This is the one place where data leaves your device, so it's worth being precise about it.
+				This is the one place where something you typed leaves your device, so it's worth being
+				precise about it.
 			</p>
 			<p>
 				When you type a search and press Search, your browser sends that search term directly to
@@ -100,20 +110,32 @@ const description =
 				contact anyone. Only the web-search fallback does.
 			</p>
 
-			<h2>Hosting and server logs</h2>
+			<h2>Hosting, logs and analytics</h2>
 			<p>
 				This is a static website. Like effectively every site on the internet, the hosting provider
 				that serves the pages may keep standard technical logs — IP address, browser user agent, the
 				file requested and a timestamp — for security, abuse prevention and diagnosing faults. These
 				logs are a normal function of serving a web page, are not used to build any profile of you,
-				and are not combined with anything else. We do not run any additional logging of our own.
+				and are not combined with anything else.
+			</p>
+			<p>
+				Beyond that, we use Google Analytics to count how many people visit each page. It reports
+				aggregate figures — page views, rough country, whether you were on a phone or a desktop — and
+				it does not store your IP address. It cannot tell us who you are, and it never sees the items
+				you add or the rankings you make, because those never leave your browser. Google's handling
+				of that data is governed by the <a
+					href="https://policies.google.com/privacy"
+					rel="noopener noreferrer"
+					target="_blank">Google Privacy Policy</a
+				>. Any browser extension that blocks trackers will stop it, and the tools work exactly the
+				same when it is blocked.
 			</p>
 
 			<h2>Fonts and other assets</h2>
 			<p>
-				The fonts, images and stylesheets that make up each page are served from this domain. We
-				deliberately do not use Google Fonts or a third-party CDN for these, because that would send
-				your IP address to another company on every page load.
+				The fonts, images and stylesheets that make up each page are served from this domain rather
+				than from Google Fonts or a third-party CDN. That is part of why the pages load as quickly as
+				they do, and it means the page itself renders without waiting on anyone else.
 			</p>
 
 			<h2>Children</h2>
@@ -134,8 +156,8 @@ const description =
 
 			<h2>Changes to this policy</h2>
 			<p>
-				If the site ever changes in a way that affects this — for example if analytics were added —
-				this page will be updated and the date at the top changed before that feature goes live.
+				If the site changes in a way that affects any of the above, this page is updated and the date
+				at the top is bumped to match.
 			</p>
 
 			<h2>Contact</h2>

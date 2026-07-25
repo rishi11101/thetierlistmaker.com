@@ -61,6 +61,7 @@ function init(root: HTMLElement) {
 	const fileInput = root.querySelector<HTMLInputElement>("#tlm-file")!;
 	const poolCount = root.querySelector<HTMLElement>("#tlm-pool-count")!;
 	const clearBtn = root.querySelector<HTMLButtonElement>('[data-action="clear-items"]');
+	const resetBtn = root.querySelector<HTMLButtonElement>('[data-action="reset"]');
 	const tierTpl = document.querySelector<HTMLTemplateElement>("#tlm-tier-tpl")!;
 
 	// Text-only mode (set on the root by the component) hides all image chrome and
@@ -475,10 +476,41 @@ function init(root: HTMLElement) {
 	function updatePoolCount() {
 		const n = (state.placement.pool ?? []).length;
 		poolCount.textContent = n ? `${n} item${n === 1 ? "" : "s"}` : "";
-		// "Clear all" wipes every item on the board, so enable it whenever any exist.
-		if (clearBtn) clearBtn.disabled = Object.keys(state.items).length === 0;
+		// "Clear all" sits in the pool header and empties only the pool, so it tracks
+		// the pool count — NOT the board total. Ranked items are none of its business,
+		// and must not keep it alive once the tray itself is empty.
+		if (clearBtn) clearBtn.disabled = n === 0;
 		updatePoolPlaceholder(n === 0);
 		updatePoolAddTile(n === 0);
+		// Every path that changes placement funnels through here (render, drag sync,
+		// keyboard placement, add, delete) — which is exactly when Reset flips between
+		// useful and no-op, so this is the one hook that has to refresh it too.
+		updateResetBtn();
+	}
+
+	// Reset restores the stock S–D tiers and drops every item back in the pool, so on
+	// a board already in that shape it changes nothing — yet it would still open its
+	// confirm dialog and push a no-op onto the undo stack, making a later Ctrl+Z look
+	// broken. Grey it out instead. Note an EMPTY board can still need it: no items but
+	// renamed or recoloured tiers is a real change waiting to happen.
+	function updateResetBtn() {
+		if (resetBtn) resetBtn.disabled = isDefaultBoard();
+	}
+
+	/** True when reset() would hand back the board we already have. Mirrors what
+	 *  reset() actually rebuilds: the default tiers, and nothing ranked into them.
+	 *  (Title is excluded — reset() deliberately keeps it.) */
+	function isDefaultBoard(): boolean {
+		for (const tier of state.tiers) {
+			if ((state.placement[tier.id] ?? []).length) return false;
+		}
+		return (
+			state.tiers.length === DEFAULT_TIERS.length &&
+			state.tiers.every((t, i) => {
+				const d = DEFAULT_TIERS[i];
+				return t.id === d.id && t.label === d.label && t.color === d.color;
+			})
+		);
 	}
 
 	// Persistent "+" tile shown alongside existing pool items so users can add more
@@ -771,21 +803,25 @@ function init(root: HTMLElement) {
 		persist();
 	}
 
-	async function clearItems() {
-		if (Object.keys(state.items).length === 0) return;
+	// The pool's own button, scoped to the pool: it empties the tray and leaves
+	// anything already ranked into a tier alone — a control that lives inside a
+	// section header should not reach outside it. Wiping the whole board is still
+	// two clicks away and reads as what it is: Reset drops every item back into the
+	// pool, then this clears them.
+	async function clearPool() {
+		const ids = [...(state.placement.pool ?? [])];
+		if (!ids.length) return;
 		const ok = await confirmDialog({
-			title: "Clear all items?",
-			message:
-				"This removes every image and text item from the board. Your tiers stay. You can undo this with Ctrl+Z.",
+			title: "Clear the item pool?",
+			message: `This removes the ${ids.length} unranked item${
+				ids.length === 1 ? "" : "s"
+			} from the pool. Anything you've already ranked stays where it is. You can undo this with Ctrl+Z.`,
 			confirmLabel: "Clear all",
 		});
 		if (!ok) return;
-		snapshot();
-		state.items = {};
-		for (const zid of Object.keys(state.placement)) state.placement[zid] = [];
-		selection.clear();
-		render();
-		persist();
+		// removeItems already does every part of this: snapshot, drop the items and
+		// their placement entries, pull just those tiles, persist.
+		removeItems(ids);
 	}
 
 	// ── Undo / redo ───────────────────────────────────────────
@@ -856,16 +892,52 @@ function init(root: HTMLElement) {
 		const original = btn.innerHTML;
 		btn.disabled = true;
 		btn.textContent = "Rendering…";
-		boardEl.classList.add("exporting");
+
+		// On a narrow (mobile) viewport the live board is a tall, narrow column, so
+		// a direct capture exports a portrait PNG unlike the landscape image a
+		// desktop user gets. In that case capture an OFF-SCREEN CLONE forced to the
+		// desktop-width layout (see .tlm-export-wide in TierListMaker.astro) so the
+		// output is consistent on every device. The visible board is never mutated
+		// — no on-screen flash — and the desktop branch below is byte-for-byte the
+		// same as before (it never builds a clone or adds the wide class).
+		const narrow = boardEl.getBoundingClientRect().width < 640;
+		let stage: HTMLElement | null = null;
+		let target = boardEl;
+		if (!narrow) boardEl.classList.add("exporting");
+
 		try {
 			const { toBlob } = await import("html-to-image");
+
+			if (narrow) {
+				stage = document.createElement("div");
+				// The crop/shape CSS keys off a .tlm[data-crop] ancestor, so the clone
+				// needs one to paint its tiles identically; mirror the live root's crop
+				// (and mode) onto this wrapper.
+				stage.className = "tlm";
+				stage.dataset.crop = root.dataset.crop || "square";
+				if (root.dataset.mode) stage.dataset.mode = root.dataset.mode;
+				// Rendered (NOT display:none, which yields no box and loads no images)
+				// but parked far off-screen, so nothing is ever visible to the user.
+				stage.style.cssText = "position:fixed;left:-10000px;top:0;pointer-events:none;";
+				const clone = boardEl.cloneNode(true) as HTMLElement;
+				// Keep the id so the existing `#tlm-board.exporting` chrome-hiding rules
+				// still match the clone; the duplicate id lives only for this render and
+				// nothing queries the board by id in the meantime.
+				clone.classList.add("exporting", "tlm-export-wide");
+				stage.appendChild(clone);
+				document.body.appendChild(stage);
+				// The clone's <img>s are fresh nodes; let them decode before capture or
+				// tiles come out blank. Bounded so a stalled image can't hang the export.
+				await waitForImages(clone, 4000);
+				target = clone;
+			}
 
 			// Render bigger + sharper than the on-screen board. We upscale to a
 			// generous baseline width (so the PNG looks "zoomed" and generous even
 			// from a narrow mobile viewport) and add a density boost on top. Text and
 			// vector chrome re-rasterize at the target resolution, so it stays crisp;
 			// photos are bounded by their own source resolution.
-			const rect = boardEl.getBoundingClientRect();
+			const rect = target.getBoundingClientRect();
 			const boardW = Math.max(1, Math.round(rect.width));
 			const boardH = Math.max(1, Math.round(rect.height));
 			const TARGET_W = 1600; // baseline export width in CSS px
@@ -891,7 +963,7 @@ function init(root: HTMLElement) {
 			// download a real file instead of a multi-megabyte data: URL in the href.
 			// A full board at export scale is easily 10–40MB encoded as text, which
 			// iOS Safari refuses to download.
-			const blob = await toBlob(boardEl, {
+			const blob = await toBlob(target, {
 				// scale carries all of the density; keep pixelRatio at 1 so the output
 				// size is exactly boardW*scale × boardH*scale (predictable, no surprise
 				// retina doubling on top).
@@ -920,6 +992,9 @@ function init(root: HTMLElement) {
 			console.error(err);
 			window.alert("Sorry — export failed. Please try again.");
 		} finally {
+			// Tear the off-screen clone (narrow path) down, and drop the exporting
+			// class the desktop path added. Both are no-ops for the other branch.
+			stage?.remove();
 			boardEl.classList.remove("exporting");
 			btn.disabled = false;
 			btn.innerHTML = original;
@@ -1178,6 +1253,11 @@ function init(root: HTMLElement) {
 		tier.label = tsLabelInput.value;
 		const span = root.querySelector<HTMLElement>(`[data-tier-id="${tsTierId}"] .tlm-label-text`);
 		if (span) span.textContent = tier.label;
+		// Renaming is the one tier edit that updates the board in place instead of
+		// re-rendering (so typing stays live), so it's also the one that has to poke
+		// the Reset button itself — a renamed tier is something Reset can now undo,
+		// even on a board with no items on it at all.
+		updateResetBtn();
 		persist();
 	});
 
@@ -1255,6 +1335,30 @@ function init(root: HTMLElement) {
 		});
 	}
 
+	// ── Focus (full-screen) mode ──────────────────────────────
+	// A per-session view state: lifts the tool into a fixed full-viewport overlay
+	// (CSS does the layout; see .tlm-focus in TierListMaker.astro) with the site
+	// chrome out of the way, for distraction-free ranking. Deliberately NOT
+	// persisted — it's a transient "expand this now" action, not a mode to trap
+	// someone in on their next visit. Desktop only: the button is hidden below sm.
+	// The board-title "enter" button; the toolbar "Exit" button is a separate
+	// control that only shows in focus mode. Both fire the same toggle-focus action.
+	const focusBtn = root.querySelector<HTMLButtonElement>('.tlm-focus-btn');
+	const isFocus = () => root.classList.contains("tlm-focus");
+	function setFocus(on: boolean) {
+		root.classList.toggle("tlm-focus", on);
+		// The class on <html> is what locks the page behind the overlay from
+		// scrolling (see the :global rule in the component styles).
+		document.documentElement.classList.toggle("tlm-focus-lock", on);
+		focusBtn?.setAttribute("aria-pressed", String(on));
+	}
+	// Shrinking past sm hides the toggle button, which would strand someone in
+	// focus mode with no way out — so drop back to the normal layout if it happens.
+	const narrow = window.matchMedia("(max-width: 639px)");
+	narrow.addEventListener("change", () => {
+		if (narrow.matches && isFocus()) setFocus(false);
+	});
+
 	// ── Event wiring ──────────────────────────────────────────
 	root.addEventListener("pointerdown", onPointerDown);
 
@@ -1269,7 +1373,8 @@ function init(root: HTMLElement) {
 				"add-image": () => fileInput.click(),
 				"add-text": openAddText,
 				"add-tier": addTier,
-				"clear-items": clearItems,
+				"clear-items": clearPool,
+				"toggle-focus": () => setFocus(!isFocus()),
 				undo,
 				redo,
 				reset,
@@ -1470,7 +1575,11 @@ function init(root: HTMLElement) {
 			e.preventDefault();
 			removeItems([...selection]);
 		} else if (e.key === "Escape") {
-			clearSelection();
+			// One key, two escalating jobs: clear a selection if there is one, and
+			// otherwise back out of focus mode. That ordering keeps Esc-to-deselect
+			// working inside the overlay without also kicking you out of it.
+			if (selection.size) clearSelection();
+			else if (isFocus()) setFocus(false);
 		}
 	});
 
@@ -1511,4 +1620,25 @@ function caretToEnd(el: HTMLElement) {
 
 function slug(s: string): string {
 	return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50);
+}
+
+/** Resolve once every <img> under `scope` has finished loading (or errored), so
+ *  a freshly cloned board can be rasterized without blank tiles. Bounded by
+ *  `timeout` ms so a single stalled image can never hang the export. */
+function waitForImages(scope: HTMLElement, timeout: number): Promise<void> {
+	const pending = [...scope.querySelectorAll("img")].filter(
+		(img) => !(img.complete && img.naturalWidth > 0)
+	);
+	if (!pending.length) return Promise.resolve();
+	const settled = Promise.all(
+		pending.map(
+			(img) =>
+				new Promise<void>((res) => {
+					img.addEventListener("load", () => res(), { once: true });
+					img.addEventListener("error", () => res(), { once: true });
+				})
+		)
+	).then(() => undefined);
+	const capped = new Promise<void>((res) => setTimeout(res, timeout));
+	return Promise.race([settled, capped]);
 }

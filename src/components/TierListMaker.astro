@@ -47,7 +47,7 @@ const showSearch = !textOnly && !!search;
 	     seven buttons broke wherever they happened to run out of width, which
 	     routinely stranded Undo and Redo on a line of their own. -->
 	<div
-		class="ring-hairline sticky top-[calc(var(--header-height)+8px)] z-30 mb-3 flex flex-col gap-1.5 rounded-xl bg-canvas/90 p-2 shadow-card backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center"
+		class="tlm-toolbar ring-hairline sticky top-[calc(var(--header-height)+8px)] z-30 mb-3 flex flex-col gap-1.5 rounded-xl bg-canvas/90 p-2 shadow-card backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center"
 	>
 		<div class="tlm-bar-adds flex items-center gap-1.5">
 		{
@@ -136,7 +136,10 @@ const showSearch = !textOnly && !!search;
 
 		<div class="mx-1 hidden h-6 w-px bg-hairline sm:block"></div>
 
-		<button type="button" data-action="reset" class="tlm-btn">Reset</button>
+		<!-- Starts disabled for the same reason as "Clear all" below: the board
+		     rendered here IS the default board, so Reset would be a no-op on it. The
+		     engine enables it the moment the tiers or their contents differ. -->
+		<button type="button" data-action="reset" class="tlm-btn" disabled>Reset</button>
 
 		<div class="ml-auto flex items-center gap-1.5">
 			<button type="button" data-action="export" class="tlm-btn tlm-btn-dark">
@@ -150,6 +153,29 @@ const showSearch = !textOnly && !!search;
 						stroke-linejoin="round"></path></svg
 				>
 				Export PNG
+			</button>
+
+			<!-- Exit full screen. Hidden entirely until focus mode is on, then it's
+			     the obvious way out — an ✕, a label and the Esc hint, sat at the
+			     top-right where people look for a close control. Same toggle-focus
+			     action as the enter button; in focus that turns the overlay off. -->
+			<button
+				type="button"
+				data-action="toggle-focus"
+				class="tlm-exit-btn tlm-btn no-export"
+				aria-label="Exit full screen"
+				title="Exit full screen"
+			>
+				<svg viewBox="0 0 20 20" class="tlm-ico" aria-hidden="true"
+					><path
+						d="M6 6l8 8M14 6l-8 8"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.7"
+						stroke-linecap="round"></path></svg
+				>
+				Exit full screen
+				<kbd class="tlm-kbd">Esc</kbd>
 			</button>
 		</div>
 		</div>
@@ -166,6 +192,23 @@ const showSearch = !textOnly && !!search;
 				autocomplete="off"
 				aria-label="Tier list title"
 			/>
+			<!-- Enter full screen. Desktop only (hidden below sm) — on a phone the board
+			     already fills the screen and native fullscreen is unreliable, so the
+			     button would earn nothing. Hidden once inside focus mode, where the
+			     prominent Exit button in the toolbar takes over. no-export keeps it out
+			     of the PNG. -->
+			<button
+				type="button"
+				data-action="toggle-focus"
+				class="tlm-focus-btn no-export hidden shrink-0 sm:grid"
+				aria-pressed="false"
+				aria-label="Enter full screen"
+				title="Full screen"
+			>
+				<svg class="h-[18px] w-[18px]" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M7 3H3v4M13 3h4v4M13 17h4v-4M7 17H3v-4"></path>
+				</svg>
+			</button>
 		</div>
 
 		<div id="tlm-tiers">
@@ -233,8 +276,9 @@ const showSearch = !textOnly && !!search;
 			</div>
 			<div class="flex items-center gap-2.5">
 				<span id="tlm-pool-count" class="text-xs text-mute"></span>
-				<!-- Starts disabled: the default board has nothing to clear, and the
-				     engine enables it as soon as an item exists. Rendering it live and
+				<!-- Clears THIS section only — the pool — leaving ranked items alone.
+				     Starts disabled: the default board's pool is empty, and the engine
+				     enables it as soon as the pool holds an item. Rendering it live and
 				     switching it off in JS made it flicker as clickable on load. -->
 				<button
 					type="button"
@@ -568,6 +612,71 @@ const showSearch = !textOnly && !!search;
 		@apply grid h-8 w-8 place-items-center rounded-lg border border-hairline bg-canvas text-body shadow-card transition-[transform,color,background-color] duration-150 hover:-translate-y-px hover:bg-canvas-soft-2 hover:text-ink active:scale-95 sm:h-9 sm:w-9;
 		-webkit-tap-highlight-color: transparent;
 	}
+
+	/* ── Focus (full-screen) mode ─────────────────────────────────────
+	   A per-session view state, toggled by the board title-bar button and by
+	   Esc. It lifts the whole tool into a fixed, full-viewport overlay so the
+	   board sits alone — no site header, hero, marketing copy or footer in view
+	   — for distraction-free ranking. Everything here is inert until the class
+	   is added at click time, so none of it touches the server-rendered markup
+	   the crawler indexes: the H1, intro copy, features and FAQ all ship and
+	   stay in the DOM exactly as before. */
+	/* Display is left to the `hidden sm:grid` utilities on the button so it
+	   never shows on a phone; this only supplies the look + centering. */
+	/* The board-title "enter" button. Display is left to the `hidden sm:grid`
+	   utilities on it (so it never shows on a phone); this only supplies the look.
+	   Inside focus mode it steps aside for the prominent toolbar Exit button. */
+	.tlm-focus-btn {
+		@apply h-8 w-8 place-items-center rounded-lg border border-hairline bg-canvas text-body transition-colors hover:bg-canvas-soft-2 hover:text-ink;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.tlm.tlm-focus .tlm-focus-btn {
+		display: none;
+	}
+	/* The prominent "exit" button lives in the toolbar but only exists in focus
+	   mode — hidden (and out of the layout) the rest of the time. */
+	.tlm-exit-btn {
+		display: none;
+	}
+	.tlm.tlm-focus .tlm-exit-btn {
+		display: inline-flex;
+	}
+
+	.tlm.tlm-focus {
+		position: fixed;
+		inset: 0;
+		z-index: 60; /* above the site header (z-40) and the sticky toolbar (z-30) */
+		margin: 0;
+		max-width: none;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		background: var(--color-canvas);
+		padding: 12px clamp(12px, 4vw, 40px) 40px;
+		/* Fade/rise in rather than snapping; honors reduced-motion via the global reset. */
+		animation: tlm-focus-in 200ms var(--ease-out-brand);
+	}
+	/* Center the board in a comfortable column on wide monitors instead of
+	   stretching a tier row edge to edge. */
+	.tlm.tlm-focus > * {
+		margin-inline: auto;
+		max-width: 1600px;
+	}
+	/* No site header sits above the overlay now, so the sticky toolbar pins to
+	   the true top instead of leaving a header-height gap. */
+	.tlm.tlm-focus .tlm-toolbar {
+		top: 8px;
+	}
+	@keyframes tlm-focus-in {
+		from {
+			opacity: 0;
+			transform: translateY(6px);
+		}
+	}
+	/* Lock the page behind the overlay so scrolling stays inside the board. */
+	:global(html.tlm-focus-lock),
+	:global(html.tlm-focus-lock body) {
+		overflow: hidden;
+	}
 	/* :global — these classes are applied to elements created at runtime by
 	   tierlist.ts, which don't carry Astro's scoping attribute. */
 	:global(.tlm-swatch) {
@@ -829,5 +938,44 @@ const showSearch = !textOnly && !!search;
 	}
 	:global(#tlm-board.exporting .tlm-item) {
 		@apply cursor-default;
+	}
+
+	/* ── Consistent cross-device export ───────────────────────────────
+	   On a narrow (mobile) viewport the live board is a tall, narrow column, so a
+	   direct capture would export a portrait PNG unlike the landscape image a
+	   desktop user gets. exportPng() instead captures an OFF-SCREEN CLONE of the
+	   board carrying this class, which forces the desktop-width layout — the same
+	   tier-label width and tile sizes the `sm:` breakpoint gives desktop — so the
+	   exported image is consistent on every device. Applied only to the throwaway
+	   clone during export: the on-screen board is never touched (no flash), and
+	   the desktop export path never adds this class, so desktop output is
+	   unchanged. Global because the clone is built at runtime (it carries no Astro
+	   scoping id) and mounted under a bare .tlm[data-crop] wrapper; the crop rules
+	   below key through that wrapper exactly like the live ones. */
+	:global(.tlm-export-wide) {
+		width: 1000px;
+		max-width: none;
+	}
+	:global(.tlm-export-wide .tlm-label) {
+		width: 112px;
+	}
+	:global(.tlm-export-wide .tlm-label-text) {
+		font-size: 1.125rem;
+	}
+	:global(.tlm-export-wide .tlm-item) {
+		height: 5rem;
+		width: 5rem;
+	}
+	:global(.tlm[data-crop="landscape"] .tlm-export-wide .tlm-item:has(img)) {
+		height: 5rem;
+		width: 116px;
+	}
+	:global(.tlm[data-crop="portrait"] .tlm-export-wide .tlm-item:has(img)) {
+		height: 116px;
+		width: 5rem;
+	}
+	:global(.tlm[data-crop="original"] .tlm-export-wide .tlm-item:has(img)) {
+		height: 5rem;
+		width: calc(5rem * var(--tlm-aspect, 1));
 	}
 </style>

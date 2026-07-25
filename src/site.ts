@@ -9,7 +9,7 @@
 export const SITE_EMAIL = "contact@thetierlistmaker.com";
 
 /** Shown on the Privacy Policy and Terms pages. Bump when either changes. */
-export const LEGAL_UPDATED = "22 July 2026";
+export const LEGAL_UPDATED = "25 July 2026";
 
 /** Every tool on the site — the single source of truth for the header nav, the
  *  footer nav and the "try one of these instead" list on the error pages. Adding
