@@ -765,6 +765,14 @@ const showSearch = !textOnly && !!search;
 	}
 	:global(.tlm-item .tlm-item-text) {
 		@apply pointer-events-none px-1 text-[12px] font-medium leading-tight text-ink;
+		/* A string with no spaces — a handle, a URL, a hashtag — has no wrap
+		   opportunity, so it stays one long line and the tile's overflow shows
+		   only its middle: "@really_long_username" read as "ng_username_".
+		   `anywhere` rather than `break-word` because the tile is a grid cell:
+		   only `anywhere` shrinks the min-content width that `min-width: auto`
+		   floors the cell at, and without that the line never gets narrow
+		   enough to need wrapping in the first place. */
+		overflow-wrap: anywhere;
 		overflow: hidden;
 		display: -webkit-box;
 		-webkit-line-clamp: 3;
@@ -916,6 +924,7 @@ const showSearch = !textOnly && !!search;
 	}
 	:global(.tlm-search-name) {
 		@apply w-full text-center text-[10px] leading-tight text-body;
+		overflow-wrap: anywhere; /* same reason as .tlm-item-text above */
 		overflow: hidden;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;

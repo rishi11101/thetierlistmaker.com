@@ -19,8 +19,15 @@ export interface SearchResult {
 	image: string; // thumbnail URL (remote for web, /img/… for catalog)
 }
 
+interface SearchOutcome {
+	results: SearchResult[];
+	// Set when nothing matched literally and these are typo-tolerant guesses, so
+	// the panel can say "did you mean" instead of claiming they're real matches.
+	fuzzy?: boolean;
+}
+
 interface Provider {
-	search(query: string, signal?: AbortSignal): Promise<SearchResult[]>;
+	search(query: string, signal?: AbortSignal): Promise<SearchOutcome>;
 }
 
 export interface MountOpts {
@@ -84,8 +91,8 @@ const wikiProvider: Provider = {
 		if (!res.ok) throw new Error("wiki " + res.status);
 		const data = await res.json();
 		const pages = data?.query?.pages;
-		if (!pages) return [];
-		return (Object.values(pages) as any[])
+		if (!pages) return { results: [] };
+		const results = (Object.values(pages) as any[])
 			.filter((p) => p.thumbnail?.source)
 			.sort(
 				(a, b) =>
@@ -98,6 +105,7 @@ const wikiProvider: Provider = {
 				name: String(p.title),
 				image: String(p.thumbnail.source),
 			}));
+		return { results };
 	},
 };
 
@@ -106,10 +114,121 @@ interface CatalogEntry {
 	name: string;
 	image: string;
 	_norm?: string; // cached punctuation-flattened form, for matching
+	_words?: string[]; // cached _norm.split(" "), for the per-word typo pass
 }
 // Flatten to lowercase alphanumerics + single spaces so typing without
 // punctuation still matches ("one punch" → "One-Punch Man", "re zero" → "Re:Zero").
-const normalize = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+//
+// Accents are folded to their base letter FIRST. Without that step the stripping
+// below turns them into spaces, and "Flabébé" — typed exactly right — becomes
+// "flab b", which matches the catalog's "Flabebe" nowhere and isn't close enough
+// for the typo pass to rescue either. NFD splits "é" into "e" + a combining
+// accent; the second replace drops the accent and leaves the "e".
+const normalize = (t: string) =>
+	t
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, " ")
+		.trim();
+
+// ── Typo tolerance ────────────────────────────────────────────
+// Edit distance that counts a swapped pair of neighbours as ONE mistake
+// (Damerau/OSA), because that's what it is: "arcues" for "Arceus" is one slip of
+// the fingers, and plain Levenshtein charging it as two substitutions pushed it
+// outside the slack a six-letter query gets, so Arceus came back as no match.
+//
+// It also gives up as soon as the answer can't come back under `cutoff`: every
+// value in the row being filled is already over it, and the row minimum never
+// decreases as we go down. Returns cutoff + 1 to mean "further than you care
+// about". Most candidates bail on the first or second row, which is what keeps a
+// sweep of the whole catalog under a millisecond.
+function distanceWithin(a: string, b: string, cutoff: number): number {
+	if (a === b) return 0;
+	// Length alone can rule a candidate out before touching any characters.
+	// (Still valid with swaps — transposing doesn't change length.)
+	if (Math.abs(a.length - b.length) > cutoff) return cutoff + 1;
+	// Three rows, because a swap looks two rows and two columns back.
+	let prev2 = new Array<number>(b.length + 1);
+	let prev = new Array<number>(b.length + 1);
+	let curr = new Array<number>(b.length + 1);
+	for (let j = 0; j <= b.length; j++) prev[j] = j;
+	for (let i = 1; i <= a.length; i++) {
+		curr[0] = i;
+		let rowMin = i;
+		const ca = a.charCodeAt(i - 1);
+		const caBefore = i > 1 ? a.charCodeAt(i - 2) : -1;
+		for (let j = 1; j <= b.length; j++) {
+			const cb = b.charCodeAt(j - 1);
+			const cost = ca === cb ? 0 : 1;
+			let best = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+			// This pair is the previous pair, swapped.
+			if (i > 1 && j > 1 && ca === b.charCodeAt(j - 2) && caBefore === cb) {
+				const swapped = prev2[j - 2] + 1;
+				if (swapped < best) best = swapped;
+			}
+			curr[j] = best;
+			if (best < rowMin) rowMin = best;
+		}
+		if (rowMin > cutoff) return cutoff + 1;
+		// Rotate: curr becomes prev, prev becomes prev2, and the old prev2 buffer
+		// gets reused for the next row.
+		const spare = prev2;
+		prev2 = prev;
+		prev = curr;
+		curr = spare;
+	}
+	return prev[b.length];
+}
+
+// How wrong a query is allowed to be, by length. Short queries get no slack at
+// all: at three characters, two edits reaches a good fraction of 1,025 names,
+// so "chr" would answer with noise instead of admitting it doesn't know.
+function slackFor(len: number): number {
+	if (len < 4) return 0;
+	if (len <= 6) return 1;
+	if (len <= 10) return 2;
+	return 3;
+}
+
+function nearMatches(list: CatalogEntry[], q: string): CatalogEntry[] {
+	const slack = slackFor(q.length);
+	if (!slack) return [];
+	const qWordCount = q.split(" ").length;
+	const scored: { entry: CatalogEntry; d: number; i: number }[] = [];
+	for (let i = 0; i < list.length; i++) {
+		const e = list[i];
+		const n = e._norm ?? (e._norm = normalize(e.name));
+		let d = distanceWithin(q, n, slack);
+		// Compared whole, a short query can't reach a long name — "demon slayr" is
+		// 18 characters away from "demon slayer kimetsu no yaiba" and gets ruled
+		// out on length before a single letter is read. So also try every run of
+		// words the same length as the query: "demon slayer" is one edit away, and
+		// for a one-word query this is just "is it near any single word", which is
+		// what lets "titen" find "attack on titan".
+		if (d > slack) {
+			const words = e._words ?? (e._words = n.split(" "));
+			for (let s = 0; s + qWordCount <= words.length && d > 0; s++) {
+				// Skip the run that is the whole name — already measured above.
+				if (qWordCount === words.length) break;
+				const dw = distanceWithin(q, words.slice(s, s + qWordCount).join(" "), slack);
+				if (dw < d) d = dw;
+			}
+		}
+		if (d <= slack) scored.push({ entry: e, d, i });
+	}
+	// Closest first. Ties keep catalog order — Pokédex number, not alphabetical,
+	// so "charizrd" can't put Charjabug above Charizard.
+	scored.sort((a, b) => a.d - b.d || a.i - b.i);
+	return scored.slice(0, MAX_RESULTS).map((s) => s.entry);
+}
+const toResults = (entries: CatalogEntry[]): SearchResult[] =>
+	entries.slice(0, MAX_RESULTS).map((e, i) => ({
+		id: "cat-" + i + "-" + e.name,
+		name: e.name,
+		image: e.image,
+	}));
+
 function catalogProvider(url: string): Provider {
 	let cache: CatalogEntry[] | null = null;
 	let loading: Promise<CatalogEntry[]> | null = null;
@@ -129,7 +248,7 @@ function catalogProvider(url: string): Provider {
 		async search(query) {
 			const list = await load();
 			const q = normalize(query);
-			if (!q) return [];
+			if (!q) return { results: [] };
 			// Prefix matches rank above substring matches ("char" → Charizard first).
 			const starts: CatalogEntry[] = [];
 			const includes: CatalogEntry[] = [];
@@ -138,11 +257,15 @@ function catalogProvider(url: string): Provider {
 				if (n.startsWith(q)) starts.push(e);
 				else if (n.includes(q)) includes.push(e);
 			}
-			return [...starts, ...includes].slice(0, MAX_RESULTS).map((e, i) => ({
-				id: "cat-" + i + "-" + e.name,
-				name: e.name,
-				image: e.image,
-			}));
+			if (starts.length || includes.length) {
+				return { results: toResults([...starts, ...includes]) };
+			}
+			// Nothing matched literally. Rather than send someone to the web for a
+			// name we do have, try again allowing for typos — "charizrd", "gyrados"
+			// and friends are where most misses come from. Only a search that
+			// already found nothing reaches this, so working queries pay nothing.
+			const near = nearMatches(list, q);
+			return { results: toResults(near), fuzzy: near.length > 0 };
 		},
 	};
 }
@@ -240,9 +363,13 @@ export function mountSearch(opts: MountOpts): { run: (query: string) => void; cl
 		body.replaceChildren(wrap);
 	}
 
-	function renderResults(list: SearchResult[], query: string) {
+	function renderResults(list: SearchResult[], query: string, fuzzy = false) {
 		const body = shell(false);
-		setLabel(`${list.length} result${list.length === 1 ? "" : "s"} for “${query}” — click to add`);
+		setLabel(
+			fuzzy
+				? `Nothing spelled “${query}” — did you mean one of these?`
+				: `${list.length} result${list.length === 1 ? "" : "s"} for “${query}” — click to add`
+		);
 		const grid = document.createElement("div");
 		grid.className = "tlm-search-grid";
 		for (const r of list) {
@@ -273,7 +400,23 @@ export function mountSearch(opts: MountOpts): { run: (query: string) => void; cl
 			});
 			grid.appendChild(btn);
 		}
-		body.replaceChildren(grid);
+		// A "did you mean" is a guess, so the web lookup has to stay reachable —
+		// what they asked for may genuinely not be in the catalog. "charizard x" is
+		// two edits from Charizard, so offering only Charizard would bury the one
+		// route that finds the Mega form.
+		if (fuzzy && fallback) {
+			const wrap = document.createElement("div");
+			wrap.className = "tlm-search-msg";
+			const more = document.createElement("button");
+			more.type = "button";
+			more.className = "tlm-search-more";
+			more.textContent = `Search the web for “${query}”`;
+			more.addEventListener("click", () => runFallback(query));
+			wrap.appendChild(more);
+			body.replaceChildren(grid, wrap);
+		} else {
+			body.replaceChildren(grid);
+		}
 	}
 
 	function runFallback(q: string) {
@@ -283,7 +426,7 @@ export function mountSearch(opts: MountOpts): { run: (query: string) => void; cl
 		controller = new AbortController();
 		fallback
 			.search(q, controller.signal)
-			.then((web) => {
+			.then(({ results: web }) => {
 				if (controller?.signal.aborted) return;
 				web.length ? renderResults(web, q) : renderMessage(`No results for “${q}”.`);
 			})
@@ -301,10 +444,10 @@ export function mountSearch(opts: MountOpts): { run: (query: string) => void; cl
 		const signal = controller.signal;
 		renderSkeleton(q);
 		try {
-			const list = await primary.search(q, signal);
+			const { results: list, fuzzy } = await primary.search(q, signal);
 			if (signal.aborted) return;
 			if (list.length) {
-				renderResults(list, q);
+				renderResults(list, q, fuzzy);
 			} else if (fallback) {
 				// Don't auto-hit the network — respect "catalog first" and offer the
 				// web search as an explicit choice.
